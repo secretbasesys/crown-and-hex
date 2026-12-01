@@ -83,6 +83,7 @@
     C.drawCards(5);
     C.log('왕국을 세웠습니다. ' + L.name + '의 통치가 시작됩니다.', 'good');
     C.evaluate(st);
+    C.checkAch();
     C.save();
     return st;
   };
@@ -974,7 +975,7 @@
     if (lwAll.length >= 5) unlock('a_leader5');
     if ((m.retries || 0) >= 1) unlock('a_retry');
     if (st.relics.length >= 28) unlock('a_r28');
-    if (got.length) C.saveMeta();
+    if (got.length) { C.saveMeta(); if (C.onAch) { try { C.onAch(got); } catch (e) {} } }
     return got;
   };
 })(window.CAH);

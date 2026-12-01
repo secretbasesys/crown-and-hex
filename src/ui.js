@@ -69,6 +69,13 @@
     C.meta = C.loadMeta();
     A.enabled = C.meta.sound !== false;
     C.Render.preload();
+    C.onAch = function (ids) {
+      ids.forEach((id, i) => {
+        const a = C.ACH.filter(x => x.id === id)[0];
+        if (!a) return;
+        setTimeout(() => { A.sfx('reward'); toast('업적 · ' + a.name, 'good'); }, 500 + i * 800);
+      });
+    };
     bindGlobal();
     refreshTitle();
     setAppHeight();
@@ -147,6 +154,7 @@
     const dailyLeader = ['pioneer', 'merchant', 'smith', 'mage', 'river'][todaySeed % 5];
     let sel = daily ? dailyLeader : (C.meta.lastLeader || 'pioneer');
     let asc = Math.max(0, Math.min(8, C.meta.lastAsc || 0));
+    let seedInput = null;
 
     const root = openModal('<div class="sheetHead"></div>');
     const sheet = $('.sheet', root);
@@ -204,6 +212,19 @@
         A.sfx('click'); paint();
       }));
       paint();
+
+      const seedRow = el('div', 'seedInputRow');
+      seedRow.innerHTML = '<span class="lbl">시드</span>';
+      const inp = document.createElement('input');
+      inp.type = 'text';
+      inp.placeholder = '비워 두면 새 지도';
+      inp.value = C.meta.lastSeed || '';
+      inp.maxLength = 40;
+      inp.spellcheck = false;
+      seedRow.appendChild(inp);
+      sheet.appendChild(seedRow);
+      sheet.appendChild(el('p', 'seedHint', '받은 시드를 붙여 넣으면 같은 지도로 시작합니다.'));
+      seedInput = inp;
     }
 
     const btns = el('div', 'sheetBtns');
@@ -213,9 +234,11 @@
     start.addEventListener('click', () => {
       C.meta.lastLeader = sel;
       C.meta.lastAsc = asc;
+      const seedText = (seedInput && seedInput.value ? seedInput.value.trim() : '');
+      C.meta.lastSeed = seedText;
       C.saveMeta();
       closeModal();
-      C.newRun({ leader: sel, asc: daily ? 0 : asc, mode: mode });
+      C.newRun({ leader: sel, asc: daily ? 0 : asc, mode: mode, seedText: seedText || undefined });
       enterGame();
       A.sfx('season');
     });

@@ -485,6 +485,14 @@ html, body {
 .ascRow b { font-size: 13px; }
 .ascRow .ascDesc { font-size: 10px; color: #6b5638; margin: 2px 0 0; line-height: 1.35; }
 .ascBtn { width: 30px; height: 30px; border: 2px solid #8a7448; background: #f0e0bc; font: inherit; font-weight: 900; cursor: pointer; color: #3a2a14; }
+.seedInputRow { display: flex; align-items: center; gap: 8px; margin-top: 8px; background: rgba(0,0,0,.04); border: 1px dashed #c3ab7c; padding: 6px 9px; }
+.seedInputRow .lbl { font-size: 10px; letter-spacing: .12em; color: #7a6440; flex: 0 0 auto; }
+.seedInputRow input {
+  flex: 1; min-width: 0; font: inherit; font-size: 12px; color: #2a1d10;
+  background: transparent; border: 0; border-bottom: 1px solid #b79f70; padding: 3px 2px; outline: none;
+}
+.seedInputRow input::placeholder { color: #a08a62; }
+.seedHint { font-size: 9.5px; color: #8a6f42; margin: 4px 0 0; }
 .dailyNote { background: rgba(0,0,0,.06); border: 1px solid #c3ab7c; padding: 8px 10px; font-size: 11px; line-height: 1.5; color: #5d4a2c; }
 
 /* 드래프트 */
@@ -780,7 +788,7 @@ window.CAH = window.CAH || {};
 (function (C) {
   'use strict';
 
-  C.VERSION = '2.0.0';
+  C.VERSION = '2.1.0';
   C.RADIUS = 3;
 
   C.TERRAIN = {
@@ -1789,6 +1797,7 @@ window.CAH = window.CAH || {};
     C.drawCards(5);
     C.log('왕국을 세웠습니다. ' + L.name + '의 통치가 시작됩니다.', 'good');
     C.evaluate(st);
+    C.checkAch();
     C.save();
     return st;
   };
@@ -2680,7 +2689,7 @@ window.CAH = window.CAH || {};
     if (lwAll.length >= 5) unlock('a_leader5');
     if ((m.retries || 0) >= 1) unlock('a_retry');
     if (st.relics.length >= 28) unlock('a_r28');
-    if (got.length) C.saveMeta();
+    if (got.length) { C.saveMeta(); if (C.onAch) { try { C.onAch(got); } catch (e) {} } }
     return got;
   };
 })(window.CAH);
@@ -3266,6 +3275,13 @@ window.CAH = window.CAH || {};
     C.meta = C.loadMeta();
     A.enabled = C.meta.sound !== false;
     C.Render.preload();
+    C.onAch = function (ids) {
+      ids.forEach((id, i) => {
+        const a = C.ACH.filter(x => x.id === id)[0];
+        if (!a) return;
+        setTimeout(() => { A.sfx('reward'); toast('업적 · ' + a.name, 'good'); }, 500 + i * 800);
+      });
+    };
     bindGlobal();
     refreshTitle();
     setAppHeight();
@@ -3344,6 +3360,7 @@ window.CAH = window.CAH || {};
     const dailyLeader = ['pioneer', 'merchant', 'smith', 'mage', 'river'][todaySeed % 5];
     let sel = daily ? dailyLeader : (C.meta.lastLeader || 'pioneer');
     let asc = Math.max(0, Math.min(8, C.meta.lastAsc || 0));
+    let seedInput = null;
 
     const root = openModal('<div class="sheetHead"></div>');
     const sheet = $('.sheet', root);
@@ -3401,6 +3418,19 @@ window.CAH = window.CAH || {};
         A.sfx('click'); paint();
       }));
       paint();
+
+      const seedRow = el('div', 'seedInputRow');
+      seedRow.innerHTML = '<span class="lbl">시드</span>';
+      const inp = document.createElement('input');
+      inp.type = 'text';
+      inp.placeholder = '비워 두면 새 지도';
+      inp.value = C.meta.lastSeed || '';
+      inp.maxLength = 40;
+      inp.spellcheck = false;
+      seedRow.appendChild(inp);
+      sheet.appendChild(seedRow);
+      sheet.appendChild(el('p', 'seedHint', '받은 시드를 붙여 넣으면 같은 지도로 시작합니다.'));
+      seedInput = inp;
     }
 
     const btns = el('div', 'sheetBtns');
@@ -3410,9 +3440,11 @@ window.CAH = window.CAH || {};
     start.addEventListener('click', () => {
       C.meta.lastLeader = sel;
       C.meta.lastAsc = asc;
+      const seedText = (seedInput && seedInput.value ? seedInput.value.trim() : '');
+      C.meta.lastSeed = seedText;
       C.saveMeta();
       closeModal();
-      C.newRun({ leader: sel, asc: daily ? 0 : asc, mode: mode });
+      C.newRun({ leader: sel, asc: daily ? 0 : asc, mode: mode, seedText: seedText || undefined });
       enterGame();
       A.sfx('season');
     });
