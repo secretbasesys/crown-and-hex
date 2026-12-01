@@ -6,7 +6,7 @@ window.CAH = window.CAH || {};
 (function (C) {
   'use strict';
 
-  C.VERSION = '2.8.0';
+  C.VERSION = '2.9.0';
   C.RADIUS = 3;
 
   C.TERRAIN = {
@@ -629,7 +629,7 @@ window.CAH = window.CAH || {};
     { id: 'a_reclaim', name: '폐허를 밟고', text: '폐허 3곳을 개간했습니다.' },
     { id: 'a_cards100', name: '백 장의 칙령', text: '카드를 100장 사용했습니다.' },
     { id: 'a_goal4', name: '사계절 목표', text: '한 판에서 계절 목표를 모두 달성했습니다.' },
-    { id: 'a_endless', name: '끝없는 개척', text: '무한 개척에서 30턴을 넘겼습니다.' },
+    { id: 'a_endless', name: '끝없는 개척', text: '끝없는 개척에서 30턴을 넘겼습니다.' },
     { id: 'a_ev1', name: '첫 사건', text: '돌발 사건을 처음으로 해결했습니다.' },
     { id: 'a_ev4', name: '사건의 연대기', text: '한 판에서 돌발 사건을 네 번 해결했습니다.' },
     { id: 'a_syn1', name: '깃발을 올리다', text: '계열 시너지를 처음으로 켰습니다.' },

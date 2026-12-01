@@ -274,7 +274,7 @@ html, body {
   border-top: 1px solid rgba(120,140,110,.16);
 }
 .previewBar {
-  display: flex; align-items: center; gap: 8px;
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap; row-gap: 3px;
   background: linear-gradient(180deg, #3a5232, #24361f);
   border: 1px solid #86a05f; padding: 5px 8px; margin-bottom: 5px;
   clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px);

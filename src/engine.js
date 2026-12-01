@@ -59,7 +59,7 @@
       board: C.genBoard(seed),
       hand: [], deck: [], discard: [],
       relics: [L.relic],
-      crisis: null, crisisPower: ascD.crisis, goal: null,
+      crisis: null, crisisPower: 0, goal: null, // 위기 기본값은 evaluate가 승천에서 읽는다
       seasonFirstUsed: false, famine: false, charge: 1,
       bonus: { defense: L.perks.defense || 0, gold: 0 }, crisisRelief: 0, eventsSeen: [], pendingEvent: null,
       flags: {}, recordPlacement: null,
@@ -101,7 +101,9 @@
     const pool = C.GOAL_POOL;
     const rng = C.rng((st.seed ^ (season * 7777 + st.turn * 31)) >>> 0);
     const g = pool[Math.floor(rng() * pool.length)];
-    const target = g.base + g.step * season;
+    // 끝없는 개척: 20턴마다 목표가 12%씩 무거워진다
+    const extra = st.endless ? Math.floor(Math.max(0, (st.turn || 21) - 21) / 20) : 0;
+    const target = Math.max(1, Math.round((g.base + g.step * season) * (1 + extra * 0.12)));
     return { kind: g.kind, text: g.text.replace('%n', target), target: target };
   };
 
@@ -425,7 +427,8 @@
       res: Object.assign({}, st.res), board: {}, relics: st.relics, leader: st.leader,
       asc: st.asc, crisis: st.crisis, famine: st.famine,
       bonus: Object.assign({}, st.bonus || {}), crisisRelief: st.crisisRelief,
-      seasonFirstUsed: st.seasonFirstUsed, flags: st.flags
+      seasonFirstUsed: st.seasonFirstUsed, flags: st.flags,
+      turn: st.turn, endless: st.endless
     };
     Object.keys(st.board).forEach(k => { clone.board[k] = { q: st.board[k].q, r: st.board[k].r, t: st.board[k].t, b: st.board[k].b ? Object.assign({}, st.board[k].b) : null }; });
     const hx = clone.board[key];
@@ -757,7 +760,7 @@
     // 다음 계절 준비
     const nextSeason = Math.floor(st.turn / 5) % 4;
     st.crisis = Object.assign({}, C.SEASON[nextSeason].crisis);
-    st.crisisPower = C.ASC[st.asc].crisis;
+    st.crisisPower = 0;
     st.goal = C.rollGoal(st, nextSeason);
     st.seasonFirstUsed = false;
     st.seasonStartPrestige = st.prestige;
@@ -1031,7 +1034,7 @@
     st.phase = 'play';
     st.turn = 21;
     st.crisis = Object.assign({}, C.SEASON[0].crisis);
-    st.crisisPower = C.ASC[st.asc].crisis;
+    st.crisisPower = 0;
     st.goal = C.rollGoal(st, 0);
     st.seasonFirstUsed = false;
     st.seasonStartPrestige = st.prestige;

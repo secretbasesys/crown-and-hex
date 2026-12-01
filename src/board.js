@@ -140,9 +140,14 @@
     return (st.crisisRelief || 0) + (st.relics.indexOf('r_ring') >= 0 ? 1 : 0);
   };
 
+  /* 계절 위기 강도 (끝없는 개척에서는 15턴마다 +1) */
+  C.endlessCrisisExtra = function (st) {
+    if (!st || !st.endless) return 0;
+    return Math.floor(Math.max(0, (st.turn || 21) - 21) / 15);
+  };
   C.crisisStrength = function (st) {
     const asc = C.ASC[st.asc] || C.ASC[0];
-    return Math.max(0, asc.crisis + (st.crisisPower || 0) - C.crisisRelief(st));
+    return Math.max(0, asc.crisis + C.endlessCrisisExtra(st) - C.crisisRelief(st));
   };
 
   C.costOf = function (st, type, hex) {
@@ -273,7 +278,7 @@
     const SYNERGY_GOLD = [0, 2, 5], SYNERGY_GRAIN = [0, 2, 4], SYNERGY_PRESTIGE = [0, 1, 3], SYNERGY_DEF = [0, 2, 4];
 
     const link2 = hasR('r_seal') || tradePost;
-    const cs = (C.ASC[st.asc] || C.ASC[0]).crisis;
+    const cs = (C.ASC[st.asc] || C.ASC[0]).crisis + C.endlessCrisisExtra(st);
     const relief = C.crisisRelief(st);
     const crisis = st.crisis;
 

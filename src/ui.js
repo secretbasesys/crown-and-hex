@@ -306,7 +306,7 @@
     const sImg = $('#hudSeason img');
     sImg.src = assetUrl(season.icon);
     $('#hudSeason .sname').textContent = season.name;
-    $('#hudSeason .turn').textContent = st.endless ? ('무한 ' + C.endlessDepth(st) + '턴 · ' + st.turn + '턴째') : (st.turn + ' / 20');
+    $('#hudSeason .turn').textContent = st.endless ? ('무한 ' + C.endlessDepth(st) + '턴') : (st.turn + ' / 20');
 
     /* 자원 */
     const row = $('#resRow'); row.innerHTML = '';
@@ -1223,7 +1223,8 @@
     const root = openModal();
     const sheet = $('.sheet', root);
     sheet.innerHTML = '<h2>왕국 메뉴</h2>' +
-      '<p class="sub">' + (st ? esc(C.LEADER[st.leader].name) + ' · 승천 ' + st.asc + ' · ' + st.turn + '턴' : '') + '</p>';
+      '<p class="sub">' + (st ? esc(C.LEADER[st.leader].name) + ' · 승천 ' + st.asc +
+        (st.endless ? ' · 무한 ' + C.endlessDepth(st) + '턴 (' + st.turn + '턴째)' : ' · ' + st.turn + '턴') : '') + '</p>';
     const list = el('div');
     list.style.cssText = 'display:flex;flex-direction:column;gap:7px';
     const mk = (label, fn, cls) => {
@@ -1299,9 +1300,9 @@
     const root = openModal();
     const sheet = $('.sheet', root);
     const paint = () => {
-      sheet.innerHTML = '<h2>왕국 도감</h2><p class="sub">건물과 유물, 지도자, 지형, 돌발 사건, 계열 시너지를 살펴봅니다.</p>';
+      sheet.innerHTML = '<h2>왕국 도감</h2><p class="sub">건물과 칙령, 유물, 지도자, 지형, 돌발 사건, 계열 시너지를 살펴봅니다.</p>';
       const tabs = el('div', 'tabRow');
-      const defs = [['build', '건물'], ['relic', '유물'], ['leader', '지도자'], ['terrain', '지형'], ['event', '사건'], ['syn', '시너지']];
+      const defs = [['build', '건물'], ['decree', '칙령'], ['relic', '유물'], ['leader', '지도자'], ['terrain', '지형'], ['event', '사건'], ['syn', '시너지']];
       defs.forEach(d => {
         const b = el('button', 'tab' + (tab === d[0] ? ' on' : ''), d[1]);
         b.addEventListener('click', () => { tab = d[0]; paint(); A.sfx('click'); });
@@ -1325,6 +1326,22 @@
             esc(d.terrain ? d.terrain.map(x => C.TERRAIN[x].name).join('·') : '모든 지형') +
             (cost.length ? ' · ' + cost.join(' · ') : '') +
             (d.tags && d.tags.length ? '<br><span class="cdTag">' + d.tags.map(x => C.TAGS[x].name).join(' · ') + '</span>' : '') + '</div>'));
+          list.appendChild(item);
+        });
+      } else if (tab === 'decree') {
+        C.CARD_LIST.filter(id => C.CARD[id].type === 'decree').forEach(id => {
+          const d = C.CARD[id];
+          const cost = [];
+          if (d.cost) {
+            if (d.cost.gold) cost.push('금화 ' + d.cost.gold);
+            if (d.cost.wood) cost.push('목재 ' + d.cost.wood);
+            if (d.cost.iron) cost.push('철재 ' + d.cost.iron);
+          }
+          const item = el('div', 'codexItem');
+          item.appendChild(imgEl(DECREE_ART[id] || 'k_supply'));
+          item.appendChild(el('div', 'ci', '<div class="cn">' + esc(d.name) +
+            (d.rarity === 'epic' ? ' <span class="ctag">영웅</span>' : d.rarity === 'rare' ? ' <span class="ctag">희귀</span>' : '') +
+            '</div><div class="cd">' + esc(d.text) + (cost.length ? '<br>' + cost.join(' · ') : '') + '</div>'));
           list.appendChild(item);
         });
       } else if (tab === 'relic') {
@@ -1529,6 +1546,7 @@
       '<p><b>6.</b> 모든 건물에는 상업·농업·신앙·군사·마도 계열이 있습니다. 같은 계열 3채면 <b>시너지 1단계</b>, 6채면 2단계가 켜집니다.</p>' +
       '<p><b>7.</b> 사건에서 고른 선택은 다음 계절의 <b>연쇄 사건</b>으로 이어지고, 계절 위기가 거셀 때만 열리는 선택지도 있습니다.</p>' +
       '<p><b>8.</b> 20턴 동안 명성 목표를 넘기면 왕관을 얻습니다. 완주한 왕국은 최고 기록에 남아 같은 시드로 다시 도전할 수 있습니다.</p>' +
+      '<p><b>9.</b> 왕관 이후에는 <b>끝없는 개척</b>을 이어 갈 수 있습니다. 20턴마다 계절 목표가 무거워지고 15턴마다 위기가 거세집니다. 메뉴의 «끝없는 개척 결산»으로 도달 턴을 기록에 남깁니다.</p>' +
       '<p style="color:#8a6f42">왕성은 매 턴 금화 3과 명성 1을 냅니다. 식량이 모자라면 궁핍에 빠져 명성을 잃습니다.</p>' +
       '</div>';
     const btns = el('div', 'sheetBtns');
