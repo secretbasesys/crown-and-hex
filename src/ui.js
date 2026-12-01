@@ -1234,6 +1234,7 @@
     };
     mk('계속하기', closeModal, 'primary');
     mk('왕국 연대기', () => { closeModal(); openLogSheet(); });
+    mk('덱 보기', () => { closeModal(); openDeckSheet(); });
     mk('최고 기록', () => { closeModal(); openRecords(C.st && C.st.endless ? 'endless' : C.st && C.st.mode === 'daily' ? 'daily' : 'general'); });
     if (st && st.endless) {
       mk('끝없는 개척 결산', () => {
@@ -1272,6 +1273,37 @@
     sheet.appendChild(box);
     const btns = el('div', 'sheetBtns');
     const b = el('button', 'btn', '닫기'); b.addEventListener('click', closeModal);
+    btns.appendChild(b); sheet.appendChild(btns);
+  }
+
+  function openDeckSheet() {
+    const st = C.st;
+    if (!st) return;
+    const root = openModal();
+    const sheet = $('.sheet', root);
+    sheet.innerHTML = '<h2>덱 구성</h2><p class="sub">손패 ' + st.hand.length + '장 · 덱 ' + st.deck.length + '장 · 버린 카드 ' + st.discard.length + '장</p>';
+    const group = (title, ids, note) => {
+      if (!ids.length) return;
+      const head = el('div', 'deckHead');
+      head.innerHTML = title + ' <b>' + ids.length + '</b>' + (note ? ' · ' + note : '');
+      sheet.appendChild(head);
+      const wrap = el('div', 'deckList');
+      ids.forEach(id => {
+        const card = C.CARD[id];
+        if (!card) return;
+        const chip = el('div', 'deckChip');
+        chip.appendChild(imgEl(card.type === 'building' ? C.BUILD[card.build].sprite : (DECREE_ART[id] || 'k_supply')));
+        chip.appendChild(el('span', null, esc(card.name)));
+        wrap.appendChild(chip);
+      });
+      sheet.appendChild(wrap);
+    };
+    group('손패', st.hand, '이번 턴에 쓸 수 있는 카드');
+    group('덱', st.deck, '위에서부터 뽑습니다');
+    group('버린 카드', st.discard, '덱이 비면 섞어서 다시 뽑아요');
+    const btns = el('div', 'sheetBtns');
+    const b = el('button', 'btn', '닫기');
+    b.addEventListener('click', () => { closeModal(); openMenu(); });
     btns.appendChild(b); sheet.appendChild(btns);
   }
 

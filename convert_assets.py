@@ -122,13 +122,13 @@ def save_scene(name, w=1280, h=720, q=80):
 BUILDINGS = ["b_capital", "b_farm", "b_lumber", "b_mine", "b_village", "b_forge", "b_market", "b_keep",
              "b_mage", "b_chapel", "b_granary", "b_windmill", "b_quarry", "b_trade", "b_watch", "b_observatory",
              "b_aqueduct", "b_shipyard", "b_library", "b_guild", "b_smelter", "b_cathedral", "b_harbor"]
-LEADERS = ["l_pioneer", "l_merchant", "l_smith", "l_mage", "l_river", "l_warden", "l_saint", "l_alchemist"]
+LEADERS = ["l_pioneer", "l_merchant", "l_smith", "l_mage", "l_river", "l_warden", "l_saint", "l_alchemist", "l_bishop"]
 ICONS = ["i_grain", "i_wood", "i_iron", "i_gold", "i_prestige", "i_crest",
          "s_spring", "s_summer", "s_autumn", "s_winter"]
 EVENTS = ["e_caravan", "e_ruins", "e_migrants", "e_mercenary", "e_bandit", "e_wolf",
           "e_famine", "e_festival", "e_scribe", "e_plague",
           "e_seeds", "e_well", "e_harvest", "e_pilgrim", "e_frost", "e_oldking", "e_auction",
-          "e_bandit_again", "e_bandit_bounty", "e_caravan_second", "e_hungry_return", "e_drought_wanderers", "e_wolf_pack"]
+          "e_bandit_again", "e_bandit_bounty", "e_caravan_second", "e_hungry_return", "e_drought_wanderers", "e_wolf_pack", "e_sanctum", "e_forge_fire", "e_smuggler"]
 TILES = ["t_meadow", "t_forest", "t_mountain", "t_river", "t_vein", "t_ruins"]
 SCENES = ["bg_title", "bg_ending"]
 DECREES = ["k_supply","k_route","k_patent","k_reclaim","k_festival","k_fate","k_relic","k_junk","k_demolish"]

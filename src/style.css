@@ -394,6 +394,11 @@ html, body {
 .logItem.event span.x { color: #e8c97a; }
 
 /* ---------------- 최고 기록(로컬 리더보드) ---------------- */
+.deckHead { margin: 10px 0 5px; font-size: 11px; font-weight: 800; color: #4a3a20; letter-spacing: .04em; }
+.deckHead b { color: #8a6f42; }
+.deckList { display: flex; flex-wrap: wrap; gap: 4px; }
+.deckChip { display: inline-flex; align-items: center; gap: 4px; background: rgba(0,0,0,.06); border: 1px solid rgba(120,95,55,.35); padding: 2px 6px 2px 2px; font-size: 10.5px; color: #3f3220; }
+.deckChip img { width: 22px; height: 22px; image-rendering: pixelated; }
 .recList { display: flex; flex-direction: column; gap: 5px; }
 .recRow {
   display: flex; align-items: center; gap: 8px;
@@ -515,6 +520,21 @@ html, body {
 
 /* 지도자 선택 */
 .leaderGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+@media (max-height: 720px) {
+  .leaderGrid { gap: 6px; }
+  .leaderCard { padding: 4px 5px; gap: 6px; }
+  .leaderCard img { width: 34px; height: 34px; flex: 0 0 34px; }
+  .leaderCard .lcName { font-size: 11px; }
+  .leaderCard .lcTitle { display: none; }
+  .leaderCard .lcPerk { -webkit-line-clamp: 2; font-size: 8.5px; margin-top: 1px; }
+  .leaderCard:last-child:nth-child(odd) img { width: 40px; height: 40px; flex: 0 0 40px; }
+  .seedHint, .leaderGrid + .seedHint { display: none; }
+  #modalRoot .sheet { padding: 10px 12px 12px; }
+  #modalRoot .sheet h2 { font-size: 17px; }
+  #modalRoot .sheet > p.sub { font-size: 10.5px; line-height: 1.3; margin: 0 0 4px; }
+  #modalRoot .ascRow { margin-top: 7px; padding: 5px 8px; }
+  #modalRoot .seedInputRow { margin-top: 6px; padding: 3px 8px; }
+}
 .leaderCard:last-child:nth-child(odd) { grid-column: span 2; }
 .leaderCard {
   display: flex; gap: 7px; align-items: flex-start; text-align: left;
@@ -529,6 +549,9 @@ html, body {
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .leaderCard .lcPerk { font-size: 8.5px; color: #4f3f24; line-height: 1.3; margin-top: 3px;
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.leaderCard:last-child:nth-child(odd) img { width: 54px; height: 54px; flex: 0 0 54px; }
+.leaderCard:last-child:nth-child(odd) .lcTitle { white-space: normal; }
+.leaderCard:last-child:nth-child(odd) .lcPerk { -webkit-line-clamp: 4; font-size: 9.5px; }
 .leaderCard.sel { border-color: #d9a63c; box-shadow: 0 0 0 2px #ffe9a8 inset, 0 0 0 2px #b8892c; background: linear-gradient(180deg, #fffdf2, #f2e0b6); }
 .ascRow { display: flex; align-items: center; gap: 8px; margin-top: 12px; background: rgba(0,0,0,.06); padding: 7px 9px; border: 1px solid #c3ab7c; }
 .ascRow .lbl { font-size: 10px; letter-spacing: .12em; color: #7a6440; }

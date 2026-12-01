@@ -198,7 +198,7 @@ AI = r"""
   }
 
   const res = [];
-  const leaders = ['pioneer', 'merchant', 'smith', 'mage', 'river', 'warden', 'saint', 'alchemist'];
+  const leaders = ['pioneer', 'merchant', 'smith', 'mage', 'river', 'warden', 'saint', 'alchemist', 'bishop'];
   (opts.ascs || [0, 4, 5, 6, 7, 8]).forEach((asc, ai) => {
     for (let n = 0; n < (opts.n || 16); n++) {
       // 승천 단계 비교가 지도·지도자 운에 흔들리지 않도록 같은 시드·지도자 순서를 쓴다

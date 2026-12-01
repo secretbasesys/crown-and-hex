@@ -6,7 +6,7 @@ window.CAH = window.CAH || {};
 (function (C) {
   'use strict';
 
-  C.VERSION = '2.9.0';
+  C.VERSION = '3.0.0';
   C.RADIUS = 3;
 
   C.TERRAIN = {
@@ -431,6 +431,28 @@ window.CAH = window.CAH || {};
         { label: '유물 낙찰', desc: '금화 -20 → 유물 1개, 명성 +4', cost: { gold: 20 }, fx: { relic: 'random', prestige: 4 } },
         { label: '값을 깎다', desc: '금화 +6', fx: { res: { gold: 6 } } },
         { label: '거래를 접다', desc: '명성 +2', fx: { prestige: 2 } }
+      ] },
+    /* v3.0 — 고유 건물·신앙과 맞물리는 사건 3종 */
+    { id: 'ev_sanctum', season: -1, art: 'e_sanctum', name: '폐허의 성소',
+      text: '무너진 언덕 예배당에서 빛나는 성상이 모습을 드러냈습니다. 순례자들이 소문을 듣고 모여듭니다.',
+      choices: [
+        { label: '성소를 봉헌하다', desc: '금화 -9 → 명성 +11', cost: { gold: 9 }, fx: { prestige: 11 } },
+        { label: '성상을 감정하다', desc: '금화 -13 → 유물 1개', cost: { gold: 13 }, fx: { relic: 'random' } },
+        { label: '조용히 묻어 두다', desc: '명성 +3', fx: { prestige: 3 } }
+      ] },
+    { id: 'ev_forge_fire', season: 1, art: 'e_forge_fire', name: '제련소의 불',
+      text: '제련소 용광로가 터져 불길이 번졌습니다. 검댕이 하늘로 치솟고 장인들이 물을 나릅니다.',
+      choices: [
+        { label: '불길을 진압하다', desc: '목재 -6, 철재 -3 → 명성 +6, 방어 +1', cost: { wood: 6, iron: 3 }, fx: { prestige: 6, defense: 1 } },
+        { label: '재건에 투자하다', desc: '금화 -10 → 철재 +8, 제련소 카드 1장', cost: { gold: 10 }, fx: { res: { iron: 8 }, card: ['c_smelter'] } },
+        { label: '불탄 채로 둔다', desc: '금화 +6, 명성 -4', fx: { res: { gold: 6 }, prestige: -4 } }
+      ] },
+    { id: 'ev_smuggler', season: 2, art: 'e_smuggler', name: '항구의 밀수선',
+      text: '밤중에 닻을 내린 밀수선이 다가와 은밀한 거래를 제안합니다. 등불 아래로 금화 주머니가 반짝입니다.',
+      choices: [
+        { label: '거래를 받다', desc: '금화 +17, 명성 -3', fx: { res: { gold: 17 }, prestige: -3 } },
+        { label: '세관에 고발하다', desc: '명성 +7, 방어 +1', fx: { prestige: 7, defense: 1 } },
+        { label: '화물을 압수하다', desc: '금화 +9, 철재 +4, 명성 -1', fx: { res: { gold: 9, iron: 4 }, prestige: -1 } }
       ] }
   ];
 
@@ -566,6 +588,17 @@ window.CAH = window.CAH || {};
       shortDesc: '제련소 2.2배 · 광산 +1 · 철재 +2/턴',
       desc: '제련소 산출 2.2배, 광산 +1, 철재 +2/턴. 철재 12와 마도서를 들고 시작합니다.',
       deck: ['c_smelter', 'd_prospect']
+    },
+    bishop: {
+      name: '대주교 아셀', short: '대주교', portrait: 'l_bishop', relic: 'r_censer',
+      start: { gold: 32, wood: 9, iron: 6, grain: 10 },
+      perks: {
+        grain: 2, buildMult: { chapel: 1.2, cathedral: 1.2, granary: 1.2 },
+        buildCost: { chapel: { gold: -2 }, cathedral: { gold: -2 }, library: { gold: -2 } }
+      },
+      shortDesc: '예배당·대성당 1.2배 · 신앙 시너지 · 식량 +2/턴',
+      desc: '예배당·대성당 산출 1.2배, 매 턴 식량 +2. 유물 «향로»로 신앙 건물이 명성이 됩니다.',
+      deck: ['c_chapel', 'd_pilgrimage']
     }
   };
   C.LEADER_IDS = Object.keys(C.LEADER);
@@ -645,6 +678,7 @@ window.CAH = window.CAH || {};
     { id: 'a_r34', name: '모든 유물', text: '유물 34종을 모두 모았습니다.' },
     { id: 'a_asc6', name: '무거운 세금을 넘어', text: '승천 6 이상에서 왕관을 얻었습니다.' },
     { id: 'a_leader7', name: '일곱 통치자', text: '지도자 일곱 명으로 각각 승리했습니다.' },
+    { id: 'a_leader9', name: '아홉 통치자', text: '지도자 아홉 명으로 각각 승리했습니다.' },
     { id: 'a_chain', name: '인과의 실타래', text: '앞선 선택이 부른 후속 사건을 해결했습니다.' },
     { id: 'a_new3', name: '새로운 영지', text: '한 판에 제련소·대성당·항구를 모두 세웠습니다.' },
     { id: 'a_rec1', name: '이름을 올리다', text: '최고 기록 1위에 올랐습니다.' },

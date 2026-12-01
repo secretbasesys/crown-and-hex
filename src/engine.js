@@ -1102,6 +1102,7 @@
     const lwAll = Object.keys(m.leadersWon || {}).filter(k => k && m.leadersWon[k] > 0);
     if (lwAll.length >= 5) unlock('a_leader5');
     if (lwAll.length >= 7) unlock('a_leader7');
+    if (lwAll.length >= 9) unlock('a_leader9');
     if ((m.retries || 0) >= 1) unlock('a_retry');
     if (st.relics.length >= 28) unlock('a_r28');
     if (st.relics.length >= 34) unlock('a_r34');
