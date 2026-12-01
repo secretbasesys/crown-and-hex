@@ -234,7 +234,7 @@
     if (!ch) return { ok: false };
     if (ch.cost && !C.canAfford(st, ch.cost)) return { ok: false, reason: C.poorText(st, ch.cost) };
     if (ch.cost) {
-      ['gold', 'wood', 'iron', 'grain'].forEach(k => { if (ch.cost[k]) st.res[k] -= ch.cost[k]; });
+      ['gold', 'wood', 'iron', 'grain'].forEach(k => { if (ch.cost[k]) st.res[k] = Math.max(0, st.res[k] - ch.cost[k]); });
     }
     let msg = C.applyFx(st, ch.fx || {});
     if (st.relics.indexOf('r_chainring') >= 0) {
@@ -483,9 +483,9 @@
     if (!chk.ok) return { ok: false, reason: chk.reason };
     if (!C.canAfford(st, chk.cost)) return { ok: false, reason: C.poorText(st, chk.cost) };
     const ecoBefore = C.evaluate(st);
-    st.res.gold -= chk.cost.gold || 0;
-    st.res.wood -= chk.cost.wood || 0;
-    st.res.iron -= chk.cost.iron || 0;
+    st.res.gold = Math.max(0, st.res.gold - (chk.cost.gold || 0));
+    st.res.wood = Math.max(0, st.res.wood - (chk.cost.wood || 0));
+    st.res.iron = Math.max(0, st.res.iron - (chk.cost.iron || 0));
     hex.b = { t: card.build, royal: 0, route: false };
     st.hand.splice(st.sel.i, 1);
     st.discard.push(cardId);
@@ -557,9 +557,9 @@
     const id = st.hand[i];
     const card = C.CARD[id];
     if (card.cost) {
-      st.res.gold -= card.cost.gold || 0;
-      st.res.wood -= card.cost.wood || 0;
-      st.res.iron -= card.cost.iron || 0;
+      st.res.gold = Math.max(0, st.res.gold - (card.cost.gold || 0));
+      st.res.wood = Math.max(0, st.res.wood - (card.cost.wood || 0));
+      st.res.iron = Math.max(0, st.res.iron - (card.cost.iron || 0));
     }
     st.hand.splice(i, 1);
     st.discard.push(id);
