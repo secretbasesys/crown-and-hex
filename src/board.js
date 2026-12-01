@@ -288,6 +288,7 @@
         }
         if (hasR('r_compass')) amt += 1;
         if (leader.perks.producerFlatBuild && leader.perks.producerFlatBuild[t]) amt += leader.perks.producerFlatBuild[t];
+        if (leader.perks.producerMult && leader.perks.producerMult[t]) amt = Math.round(amt * leader.perks.producerMult[t]);
         if (crisis && crisis.id === 'drought' && (t === 'farm' || t === 'windmill') && hx.t !== 'river') amt -= Math.max(0, (1 + (cs >= 2 ? 1 : 0)) - relief);
         if (hasR('r_acorn') && def.res === 'wood') amt += Math.floor(forests / 2);
         producers.push({ key: k, t: t, res: def.res, amount: Math.max(0, amt) });
@@ -325,6 +326,7 @@
     if (crisis && crisis.id === 'plague') plague = Math.min(0.85, Math.max(0, 0.25 + 0.1 * cs - 0.1 * chapels - 0.12 * relief));
     const flat = hasR('r_lantern') ? 2 : 0;
     inc.gold += flat + (leader.perks.gold || 0) + ((st.bonus && st.bonus.gold) || 0);
+    inc.grain += (leader.perks.grain || 0);
     if (guildCount) inc.gold += guildCount * shops;
     /* 시너지·유물 가산 */
     inc.gold += SYNERGY_GOLD[synTier.commerce];

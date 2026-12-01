@@ -122,7 +122,7 @@ def save_scene(name, w=1280, h=720, q=80):
 BUILDINGS = ["b_capital", "b_farm", "b_lumber", "b_mine", "b_village", "b_forge", "b_market", "b_keep",
              "b_mage", "b_chapel", "b_granary", "b_windmill", "b_quarry", "b_trade", "b_watch", "b_observatory",
              "b_aqueduct", "b_shipyard", "b_library", "b_guild"]
-LEADERS = ["l_pioneer", "l_merchant", "l_smith", "l_mage", "l_river"]
+LEADERS = ["l_pioneer", "l_merchant", "l_smith", "l_mage", "l_river", "l_warden", "l_saint"]
 ICONS = ["i_grain", "i_wood", "i_iron", "i_gold", "i_prestige", "i_crest",
          "s_spring", "s_summer", "s_autumn", "s_winter"]
 EVENTS = ["e_caravan", "e_ruins", "e_migrants", "e_mercenary", "e_bandit", "e_wolf",

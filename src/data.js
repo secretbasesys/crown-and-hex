@@ -6,7 +6,7 @@ window.CAH = window.CAH || {};
 (function (C) {
   'use strict';
 
-  C.VERSION = '2.2.1';
+  C.VERSION = '2.3.0';
   C.RADIUS = 3;
 
   C.TERRAIN = {
@@ -436,6 +436,26 @@ window.CAH = window.CAH || {};
       },
       desc: '조선소 산출 두 배, 강가 농장 +1. 목재 14를 들고 시작합니다.',
       deck: ['c_shipyard', 'd_harbor']
+    },
+    warden: {
+      name: '성벽의 수호자 브라운', short: '수호자', portrait: 'l_warden', relic: 'r_hammer',
+      start: { gold: 32, wood: 10, iron: 14, grain: 6 },
+      perks: {
+        defense: 3, iron: 2, gold: 2, producerFlatBuild: { quarry: 1 }, buildMult: { keep: 1.8, watch: 1.8 },
+        buildCost: { keep: { gold: -4 }, watch: { iron: -2 }, forge: { gold: -1 } }
+      },
+      desc: '시작 방어 +3, 성채·망루 산출 1.8배, 채석장 +1. 금화 +2·철재 +2/턴.',
+      deck: ['c_watch', 'd_militia']
+    },
+    saint: {
+      name: '수확의 성녀 리아', short: '성녀', portrait: 'l_saint', relic: 'r_sickle',
+      start: { gold: 30, wood: 8, iron: 4, grain: 14 },
+      perks: {
+        grain: 2, producerMult: { farm: 1.5, windmill: 1.4 }, buildMult: { chapel: 1.5, granary: 1.5 },
+        buildCost: { farm: { gold: -1 }, chapel: { gold: -2 }, granary: { gold: -1 } }
+      },
+      desc: '농장 산출 1.5배·풍차 1.4배, 매 턴 식량 +2. 예배당·곳간 1.5배.',
+      deck: ['c_farm', 'd_harvest']
     }
   };
 

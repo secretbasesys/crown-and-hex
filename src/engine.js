@@ -43,7 +43,7 @@
     const seed = C.hashSeed(seedText);
     const asc = Math.max(0, Math.min(8, opts.asc || 0));
     const ascD = C.ASC[asc];
-    const leaderId = opts.leader || (mode === 'daily' ? ['pioneer', 'merchant', 'smith', 'mage', 'river'][seed % 5] : 'pioneer');
+    const leaderId = opts.leader || (mode === 'daily' ? ['pioneer', 'merchant', 'smith', 'mage', 'river', 'warden', 'saint'][seed % 7] : 'pioneer');
     const L = C.LEADER[leaderId];
 
     const st = {
@@ -61,7 +61,7 @@
       relics: [L.relic],
       crisis: null, crisisPower: ascD.crisis, goal: null,
       seasonFirstUsed: false, famine: false, charge: 1,
-      bonus: { defense: 0, gold: 0 }, crisisRelief: 0, eventsSeen: [], pendingEvent: null,
+      bonus: { defense: L.perks.defense || 0, gold: 0 }, crisisRelief: 0, eventsSeen: [], pendingEvent: null,
       log: [], stats: {
         built: 1, cardsPlayed: 0, tier3Best: 0, tier2Best: 0, relics: 1,
         routes: 0, reclaimed: 0, peakPrestige: 0, famineCount: 0,

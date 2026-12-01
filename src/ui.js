@@ -151,7 +151,7 @@
     const mode = opts.mode || 'campaign';
     const daily = mode === 'daily';
     const todaySeed = C.hashSeed('daily-' + C.todayKey());
-    const dailyLeader = ['pioneer', 'merchant', 'smith', 'mage', 'river'][todaySeed % 5];
+    const dailyLeader = ['pioneer', 'merchant', 'smith', 'mage', 'river', 'warden', 'saint'][todaySeed % 7];
     let sel = daily ? dailyLeader : (C.meta.lastLeader || 'pioneer');
     let asc = Math.max(0, Math.min(8, C.meta.lastAsc || 0));
     let seedInput = null;
