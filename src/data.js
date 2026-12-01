@@ -6,7 +6,7 @@ window.CAH = window.CAH || {};
 (function (C) {
   'use strict';
 
-  C.VERSION = '2.3.0';
+  C.VERSION = '2.4.0';
   C.RADIUS = 3;
 
   C.TERRAIN = {
@@ -138,6 +138,25 @@ window.CAH = window.CAH || {};
       out: { gold: 2, prestige: 1 }, unique: true,
       desc: '철재 공급로에 붙으면 금화 2·명성 1. 마을·시장 하나마다 금화 +1.',
       cost: { gold: 13, wood: 3, iron: 4 }
+    },
+    /* v2.4 — 시너지·공급망을 넓히는 건물 3종 */
+    smelter: {
+      name: '제련소', sprite: 'b_smelter', kind: 'consumer', need: 'iron',
+      out: { gold: 2, prestige: 1 }, nearMine: { gold: 1 },
+      desc: '철재 공급로에 붙으면 금화 2·명성 1. 한 칸 안의 광산마다 금화 +1.',
+      cost: { gold: 9, wood: 2, iron: 2 }
+    },
+    cathedral: {
+      name: '대성당', sprite: 'b_cathedral', kind: 'consumer', need: 'grain',
+      out: { prestige: 4 }, unique: true, perChapel: { prestige: 1 },
+      desc: '식량 공급로에 붙으면 명성 4. 예배당 하나마다 명성 +1.',
+      cost: { gold: 16, wood: 6, iron: 4 }
+    },
+    harbor: {
+      name: '항구', sprite: 'b_harbor', kind: 'consumer', need: 'wood',
+      out: { gold: 5 }, needsRiver: true, unique: true, portBoost: { gold: 2 },
+      desc: '강가에만 서는 항구. 목재 공급로에 붙으면 금화 5. 조선소·교역소의 금화가 +2.',
+      cost: { gold: 14, wood: 5 }
     }
   };
 
@@ -155,6 +174,7 @@ window.CAH = window.CAH || {};
     trade: ['commerce'], shipyard: ['commerce'], guild: ['commerce'],
     chapel: ['faith'], observatory: ['arcane', 'faith'], library: ['arcane', 'faith'],
     mine: ['military'], quarry: ['military'], forge: ['military'], keep: ['military'], watch: ['military'],
+    smelter: ['military', 'commerce'], cathedral: ['faith', 'arcane'], harbor: ['commerce'],
     mage: ['arcane']
   };
   Object.keys(TAG_MAP).forEach(k => { if (C.BUILD[k]) C.BUILD[k].tags = TAG_MAP[k]; });
@@ -183,6 +203,9 @@ window.CAH = window.CAH || {};
   B('c_shipyard', 'shipyard');
   B('c_library', 'library', 'rare');
   B('c_guild', 'guild', 'rare');
+  B('c_smelter', 'smelter', 'rare');
+  B('c_cathedral', 'cathedral', 'epic');
+  B('c_harbor', 'harbor', 'rare');
 
   const D = (id, name, text, rarity, target) => {
     C.CARD[id] = { id: id, type: 'decree', name: name, text: text, rarity: rarity || 'common', target: target || null };
@@ -268,7 +291,7 @@ window.CAH = window.CAH || {};
     { id: 'ev_caravan', season: -1, art: 'e_caravan', name: '상단의 마차 행렬',
       text: '먼 남쪽에서 온 상단이 왕국 앞에 마차를 세웠습니다. 값비싼 물건을 가득 싣고 있습니다.',
       choices: [
-        { label: '교역 협약', desc: '금화 -10 → 목재 +10, 철재 +6', cost: { gold: 10 }, fx: { res: { wood: 10, iron: 6 } } },
+        { label: '교역 협약', desc: '금화 -10 → 목재 +10, 철재 +6', cost: { gold: 10 }, fx: { res: { wood: 10, iron: 6 } }, flag: 'caravan_deal' },
         { label: '통행세 징수', desc: '금화 +14, 명성 -3', fx: { res: { gold: 14 }, prestige: -3 } },
         { label: '호의를 베풀다', desc: '금화 -5 → 명성 +7', cost: { gold: 5 }, fx: { prestige: 7 } }
       ] },
@@ -297,8 +320,9 @@ window.CAH = window.CAH || {};
     { id: 'ev_bandit', season: 1, art: 'e_bandit', name: '산적 두목의 요구',
       text: '산적 두목이 다섯 명을 데리고 길목에 섰습니다. 통행세를 내지 않으면 마차를 태우겠다고 합니다.',
       choices: [
-        { label: '통행세 지불', desc: '금화 -14 → 이번 계절 산적 위기 -2', cost: { gold: 14 }, fx: { crisisRelief: 2 } },
-        { label: '토벌대 파견', desc: '금화 -8, 철재 -3 → 명성 +10, 방어 +1', cost: { gold: 8, iron: 3 }, fx: { prestige: 10, defense: 1 } },
+        { label: '통행세 지불', desc: '금화 -14 → 이번 계절 산적 위기 -2', cost: { gold: 14 }, fx: { crisisRelief: 2 }, flag: 'bandit_paid' },
+        { label: '토벌대 파견', desc: '금화 -8, 철재 -3 → 명성 +10, 방어 +1', cost: { gold: 8, iron: 3 }, fx: { prestige: 10, defense: 1 }, flag: 'bandit_fought' },
+        { label: '성벽 수비대 증원', desc: '철재 -5 → 이번 계절 위기 -1, 방어 +2', whenCrisis: 'bandit', cost: { iron: 5 }, fx: { crisisRelief: 1, defense: 2 } },
         { label: '길을 돌린다', desc: '금화 +2, 명성 -3', fx: { res: { gold: 2 }, prestige: -3 } }
       ] },
     { id: 'ev_merc', season: 1, art: 'e_mercenary', name: '용병단의 계약',
@@ -340,7 +364,8 @@ window.CAH = window.CAH || {};
       choices: [
         { label: '의사 고용', desc: '금화 -15 → 이번 계절 위기 -2, 명성 +4', cost: { gold: 15 }, fx: { crisisRelief: 2, prestige: 4 } },
         { label: '격리령', desc: '금화 +5, 명성 -2', fx: { res: { gold: 5 }, prestige: -2 } },
-        { label: '예배당 기도', desc: '명성 +5', fx: { prestige: 5 } }
+        { label: '예배당 기도', desc: '명성 +5', fx: { prestige: 5 } },
+        { label: '약초를 태우다', desc: '목재 -5 → 이번 계절 위기 -1, 명성 +3', whenCrisis: 'plague', cost: { wood: 5 }, fx: { crisisRelief: 1, prestige: 3 } }
       ] },
     { id: 'ev_pilgrim', season: 2, art: 'e_migrants', name: '순례자의 무리',
       text: '지팡이를 짚은 순례자들이 성지로 가는 길에 왕국에 머물렀습니다. 하룻밤 쉴 곳을 청합니다.',
@@ -355,7 +380,8 @@ window.CAH = window.CAH || {};
       choices: [
         { label: '곳간을 열다', desc: '식량 -10 → 명성 +12', cost: { grain: 10 }, fx: { prestige: 12 } },
         { label: '세금 감면', desc: '금화 -9 → 명성 +7', cost: { gold: 9 }, fx: { prestige: 7 } },
-        { label: '외면하다', desc: '금화 +9, 명성 -4', fx: { res: { gold: 9 }, prestige: -4 } }
+        { label: '외면하다', desc: '금화 +9, 명성 -4', fx: { res: { gold: 9 }, prestige: -4 }, flag: 'hungry_refused' },
+        { label: '땔감 나눔', desc: '목재 -6 → 명성 +7, 이번 계절 위기 -2', whenCrisis: 'frost', cost: { wood: 6 }, fx: { prestige: 7, crisisRelief: 2 } }
       ] },
     { id: 'ev_wolves', season: 3, art: 'e_wolf', name: '설원의 늑대',
       text: '눈보라가 그친 자리에 늑대 무리가 나타났습니다. 가축과 식량 창고가 위험합니다.',
@@ -389,6 +415,52 @@ window.CAH = window.CAH || {};
   ];
 
   /* 계열 시너지 (v1.8) */
+  /* 앞선 사건의 선택·계절 위기에 따라 이어지는 사건 (v2.4) */
+  C.EVENT = C.EVENT.concat([
+    { id: 'ev_bandit_again', season: 1, art: 'e_bandit_again', name: '협약을 어긴 두목', chain: true, requires: ['bandit_paid'],
+      text: '통행세를 받아 간 산적 두목이 약속을 어겼습니다. 부하들이 밤사이 마차를 털어 금화를 가져갔습니다.',
+      choices: [
+        { label: '추격대 파견', desc: '금화 -8, 철재 -2 → 명성 +9, 위기 -2', cost: { gold: 8, iron: 2 }, fx: { prestige: 9, crisisRelief: 2 }, flag: 'bandit_fought' },
+        { label: '두 배로 지불', desc: '금화 -18 → 이번 계절 위기 -3', cost: { gold: 18 }, fx: { crisisRelief: 3 } },
+        { label: '길을 버린다', desc: '금화 -4, 명성 -4', cost: { gold: 4 }, fx: { res: { gold: -4 }, prestige: -4 } }
+      ] },
+    { id: 'ev_bandit_bounty', season: 1, art: 'e_bandit_bounty', name: '비어 버린 소굴', chain: true, requires: ['bandit_fought'],
+      text: '토벌대가 산적 소굴을 비웠습니다. 굴 안에는 빼앗긴 짐과 오래된 보물이 쌓여 있습니다.',
+      choices: [
+        { label: '노획물 회수', desc: '금화 +16, 철재 +4, 명성 +4', fx: { res: { gold: 16, iron: 4 }, prestige: 4 } },
+        { label: '마을에 돌려주다', desc: '명성 +13, 마을 카드 1장', fx: { prestige: 13, card: ['c_village'] } },
+        { label: '보물 상자 개봉', desc: '금화 -6 → 유물 1개', cost: { gold: 6 }, fx: { relic: 'random' } }
+      ] },
+    { id: 'ev_caravan_second', season: 0, art: 'e_caravan_second', name: '다시 온 상단', chain: true, requires: ['caravan_deal'],
+      text: '지난 계절 교역 협약을 맺은 상단이 더 큰 마차를 끌고 돌아왔습니다. 상설 거래를 제안합니다.',
+      choices: [
+        { label: '상설 교역소 개설', desc: '금화 -12 → 매 턴 금화 +2 (이번 판 내내)', cost: { gold: 12 }, fx: { goldPerTurn: 2 } },
+        { label: '물품 독점 계약', desc: '금화 -20 → 유물 1개, 명성 +3', cost: { gold: 20 }, fx: { relic: 'random', prestige: 3 } },
+        { label: '한 번만 거래', desc: '금화 +10, 목재 +5', fx: { res: { gold: 10, wood: 5 } } }
+      ] },
+    { id: 'ev_hungry_return', seasons: [2, 3], art: 'e_hungry_return', name: '다시 찾아온 사람들', chain: true, requires: ['hungry_refused'],
+      text: '지난번 문을 닫았던 굶주린 이들이 다시 찾아왔습니다. 이번에는 아이들이 앞장서 서 있습니다.',
+      choices: [
+        { label: '곳간을 열다', desc: '식량 -8 → 명성 +14', cost: { grain: 8 }, fx: { prestige: 14 } },
+        { label: '일자리를 주다', desc: '금화 -10 → 명성 +8, 목재 +4', cost: { gold: 10 }, fx: { prestige: 8, res: { wood: 4 } } },
+        { label: '문을 닫다', desc: '금화 +6, 명성 -6', fx: { res: { gold: 6 }, prestige: -6 } }
+      ] },
+    { id: 'ev_drought_wanderers', season: 0, art: 'e_drought_wanderers', name: '마른 우물가의 사람들', needsCrisis: 'drought',
+      text: '가뭄이 길어지자 이웃 영지의 사람들이 물을 찾아 왕국으로 몰려왔습니다. 우물은 이미 바닥을 드러냈습니다.',
+      choices: [
+        { label: '물을 나눠 주다', desc: '식량 -4 → 명성 +9, 이번 계절 위기 -2', cost: { grain: 4 }, fx: { prestige: 9, crisisRelief: 2 } },
+        { label: '우물을 더 깊이', desc: '금화 -12, 목재 -4 → 식량 +8, 위기 -2', cost: { gold: 12, wood: 4 }, fx: { res: { grain: 8 }, crisisRelief: 2 } },
+        { label: '돌려보내다', desc: '금화 +5, 명성 -4', fx: { res: { gold: 5 }, prestige: -4 } }
+      ] },
+    { id: 'ev_wolf_pack', season: 3, art: 'e_wolf_pack', name: '성벽 아래의 늑대', needsCrisis: 'frost',
+      text: '한파가 이어지자 늑대 무리가 마을 외곽까지 내려왔습니다. 곳간과 가축이 위험합니다.',
+      choices: [
+        { label: '화톳불을 피우다', desc: '목재 -6 → 이번 계절 위기 -2, 방어 +1', cost: { wood: 6 }, fx: { crisisRelief: 2, defense: 1 } },
+        { label: '사냥꾼을 보내다', desc: '금화 -5 → 식량 +9, 명성 +4', cost: { gold: 5 }, fx: { res: { grain: 9 }, prestige: 4 } },
+        { label: '내버려 둔다', desc: '식량 -4, 명성 -1', fx: { res: { grain: -4 }, prestige: -1 } }
+      ] }
+  ]);
+
   C.SYNERGY = [
     { id: 'commerce', name: '상업', icon: 'i_gold', at: [3, 6], text: '상업 3곳: 금화 +2/턴 · 6곳: 금화 +5/턴' },
     { id: 'agri', name: '농업', icon: 'i_grain', at: [3, 6], text: '농업 3곳: 식량 +2/턴 · 6곳: 식량 +4/턴' },
@@ -409,8 +481,8 @@ window.CAH = window.CAH || {};
     merchant: {
       name: '상인길드장 미라', short: '길드장', portrait: 'l_merchant', relic: 'r_seal',
       start: { gold: 46, wood: 10, iron: 4, grain: 6 },
-      perks: { buildMult: { market: 1.6, village: 1.6 }, gold: 5, buildCost: { market: { gold: -2 }, village: { gold: -1 }, trade: { wood: -1 } } },
-      desc: '금화 46과 매 턴 금화 +5. 마을·시장 산출이 60% 늘어납니다. 교역로가 처음부터 열려 있습니다.',
+      perks: { buildMult: { market: 1.7, village: 1.7 }, gold: 6, buildCost: { market: { gold: -2 }, village: { gold: -1 }, trade: { wood: -1 } } },
+      desc: '금화 46과 매 턴 금화 +6. 마을·시장 산출이 70% 늘어납니다. 교역로가 처음부터 열려 있습니다.',
       deck: ['c_market', 'd_route']
     },
     smith: {
@@ -423,8 +495,8 @@ window.CAH = window.CAH || {};
     mage: {
       name: '왕실마도사 셀린', short: '마도사', portrait: 'l_mage', relic: 'r_crystal',
       start: { gold: 34, wood: 9, iron: 7, grain: 6 },
-      perks: { buildMult: { mage: 2.2, observatory: 1.6 }, buildCost: { mage: { gold: -3 }, observatory: { gold: -3 }, chapel: { gold: -1 } } },
-      desc: '마탑 산출이 2.2배, 천문대 1.6배. 별의 수정으로 계절마다 자원을 보충합니다.',
+      perks: { buildMult: { mage: 1.9, observatory: 1.45 }, buildCost: { mage: { gold: -3 }, observatory: { gold: -3 }, chapel: { gold: -1 } } },
+      desc: '마탑 산출이 1.9배, 천문대 1.45배. 별의 수정으로 계절마다 자원을 보충합니다.',
       deck: ['c_mage', 'd_vision']
     },
     river: {
@@ -441,10 +513,10 @@ window.CAH = window.CAH || {};
       name: '성벽의 수호자 브라운', short: '수호자', portrait: 'l_warden', relic: 'r_hammer',
       start: { gold: 32, wood: 10, iron: 14, grain: 6 },
       perks: {
-        defense: 3, iron: 2, gold: 2, producerFlatBuild: { quarry: 1 }, buildMult: { keep: 1.8, watch: 1.8 },
+        defense: 3, iron: 2, gold: 2, producerFlatBuild: { quarry: 1 }, buildMult: { keep: 1.8, watch: 1.8 }, defensePrestige: 3,
         buildCost: { keep: { gold: -4 }, watch: { iron: -2 }, forge: { gold: -1 } }
       },
-      desc: '시작 방어 +3, 성채·망루 산출 1.8배, 채석장 +1. 금화 +2·철재 +2/턴.',
+      desc: '시작 방어 +3, 성채·망루 산출 1.8배, 채석장 +1. 방어 3마다 명성 +1. 금화 +2·철재 +2/턴.',
       deck: ['c_watch', 'd_militia']
     },
     saint: {
@@ -456,8 +528,19 @@ window.CAH = window.CAH || {};
       },
       desc: '농장 산출 1.5배·풍차 1.4배, 매 턴 식량 +2. 예배당·곳간 1.5배.',
       deck: ['c_farm', 'd_harvest']
+    },
+    alchemist: {
+      name: '고대의 연금술사 에드란', short: '연금술사', portrait: 'l_alchemist', relic: 'r_grimoire',
+      start: { gold: 34, wood: 8, iron: 12, grain: 6 },
+      perks: {
+        iron: 2, gold: 2, producerFlatBuild: { mine: 1 }, buildMult: { smelter: 2.2, mage: 1.4 },
+        buildCost: { smelter: { gold: -3 }, mage: { gold: -2 }, quarry: { gold: -1 } }
+      },
+      desc: '제련소 산출 2.2배, 광산 +1, 철재 +2/턴. 철재 12와 마도서를 들고 시작합니다.',
+      deck: ['c_smelter', 'd_prospect']
     }
   };
+  C.LEADER_IDS = Object.keys(C.LEADER);
 
   /* 계절 */
   C.SEASON = [
@@ -487,10 +570,10 @@ window.CAH = window.CAH || {};
     { no: 2, name: '마른 땅', desc: '목표 +30, 계절 위기 강도 +1.', goal: 30, crisis: 1, start: 5, junk: 0 },
     { no: 3, name: '가난한 왕국', desc: '시작 자원 -20%, 목표 +45, 위기 +1.', goal: 45, crisis: 1, start: 10, junk: 0 },
     { no: 4, name: '부패한 장부', desc: '목표 +60, 위기 +1, 덱에 쓸모없는 장부 1장, 시작 자원 -8%.', goal: 60, crisis: 1, start: 8, junk: 1 },
-    { no: 5, name: '몰락의 왕관', desc: '목표 +75, 위기 +2, 시작 자원 -14%, 장부 2장.', goal: 75, crisis: 2, start: 14, junk: 2 },
-    { no: 6, name: '가중 세금', desc: '목표 +85, 위기 +2, 장부 1장, 식량 유지비 +1.', goal: 85, crisis: 2, start: 14, junk: 1, upkeep: 1 },
-    { no: 7, name: '긴 겨울', desc: '목표 +100, 위기 +3, 장부 2장, 식량 유지비 +1.', goal: 100, crisis: 3, start: 16, junk: 2, upkeep: 1 },
-    { no: 8, name: '최후의 왕국', desc: '목표 +115, 위기 +3, 장부 3장, 식량 유지비 +2.', goal: 115, crisis: 3, start: 18, junk: 3, upkeep: 2 }
+    { no: 5, name: '몰락의 왕관', desc: '목표 +80, 위기 +2, 시작 자원 -14%, 장부 2장.', goal: 80, crisis: 2, start: 14, junk: 2 },
+    { no: 6, name: '가중 세금', desc: '목표 +95, 위기 +3, 장부 2장, 식량 유지비 +1.', goal: 95, crisis: 3, start: 14, junk: 2, upkeep: 1 },
+    { no: 7, name: '긴 겨울', desc: '목표 +105, 위기 +3, 장부 2장, 식량 유지비 +2.', goal: 105, crisis: 3, start: 16, junk: 2, upkeep: 2 },
+    { no: 8, name: '최후의 왕국', desc: '목표 +125, 위기 +3, 장부 3장, 식량 유지비 +2, 시작 자원 -14%.', goal: 125, crisis: 3, start: 14, junk: 3, upkeep: 2 }
   ];
 
   /* 업적 */
@@ -530,7 +613,12 @@ window.CAH = window.CAH || {};
     { id: 'a_grade_s', name: '전설의 왕국', text: '결산 등급 S를 받았습니다.' },
     { id: 'a_leader5', name: '다섯 통치자', text: '지도자 다섯 명으로 각각 승리했습니다.' },
     { id: 'a_retry', name: '같은 시드로', text: '같은 시드로 다시 도전했습니다.' },
-    { id: 'a_r28', name: '빈틈없는 보관소', text: '유물 28종을 모두 모았습니다.' }
+    { id: 'a_r28', name: '빈틈없는 보관소', text: '유물 28종을 모두 모았습니다.' },
+    { id: 'a_asc6', name: '무거운 세금을 넘어', text: '승천 6 이상에서 왕관을 얻었습니다.' },
+    { id: 'a_leader7', name: '일곱 통치자', text: '지도자 일곱 명으로 각각 승리했습니다.' },
+    { id: 'a_chain', name: '인과의 실타래', text: '앞선 선택이 부른 후속 사건을 해결했습니다.' },
+    { id: 'a_new3', name: '새로운 영지', text: '한 판에 제련소·대성당·항구를 모두 세웠습니다.' },
+    { id: 'a_rec1', name: '이름을 올리다', text: '최고 기록 1위에 올랐습니다.' }
   ];
 
   /* 왕국 등급 */
@@ -548,6 +636,7 @@ window.CAH = window.CAH || {};
     v: 1, games: 0, wins: 0, bestPrestige: 0, bestTurn: 0,
     leadersWon: {}, ascWon: {}, relicsSeen: [], ach: [],
     dailyBest: {}, cardsPlayed: 0, buildingsBuilt: 0, retries: 0,
+    records: { daily: {}, general: [] },
     sound: true
   };
 })(window.CAH);

@@ -59,7 +59,8 @@
     forge: '철재 → 금화2·명성1', keep: '철재 → 명성2·방어', mage: '목재 → 명성2',
     granary: '식량 → 금화1·유지-1', trade: '목재 → 금화2·교역', watch: '철재 → 명성1·방어',
     observatory: '철재 → 명성3', aqueduct: '철재 → 금화2·관개', shipyard: '목재 → 금화4',
-    library: '목재 → 명성2·선택+1', guild: '철재 → 금화2·명성1'
+    library: '목재 → 명성2·선택+1', guild: '철재 → 금화2·명성1',
+    smelter: '철재 → 금화2·광산+1', cathedral: '식량 → 명성4·기도+1', harbor: '목재 → 금화5·무역+2'
   };
 
   let toastN = 0;
@@ -94,6 +95,7 @@
   function bindGlobal() {
     $('#btn-new').addEventListener('click', () => { A.sfx('click'); openLeaderModal({ mode: 'campaign' }); });
     $('#btn-daily').addEventListener('click', () => { A.sfx('click'); openLeaderModal({ mode: 'daily' }); });
+    $('#btn-records').addEventListener('click', () => { A.sfx('click'); openRecords(); });
     $('#btn-codex').addEventListener('click', () => { A.sfx('click'); openCodex(); });
     $('#btn-ach').addEventListener('click', () => { A.sfx('click'); openAch(); });
     $('#btn-resume').addEventListener('click', () => {
@@ -151,7 +153,7 @@
     const mode = opts.mode || 'campaign';
     const daily = mode === 'daily';
     const todaySeed = C.hashSeed('daily-' + C.todayKey());
-    const dailyLeader = ['pioneer', 'merchant', 'smith', 'mage', 'river', 'warden', 'saint'][todaySeed % 7];
+    const dailyLeader = C.LEADER_IDS[todaySeed % C.LEADER_IDS.length];
     let sel = daily ? dailyLeader : (C.meta.lastLeader || 'pioneer');
     let asc = Math.max(0, Math.min(8, C.meta.lastAsc || 0));
     let seedInput = null;
@@ -710,7 +712,7 @@
       { art: ['b_farm', 'c_farm'], title: '2. 땅을 탭하세요', text: '땅을 한 번 탭하면 <b>예상 산출</b>이 보이고, 한 번 더 탭하면 건설됩니다.' },
       { art: ['c_farm', 'c_village'], title: '3. 공급망을 이으세요', text: '<b>생산 건물</b> 옆에 <b>소비 건물</b>을 붙이면 자립 → 번영 → 황금기로 커집니다.' },
       { art: ['i_prestige', 's_summer'], title: '4. 20턴의 왕국', text: '턴을 마치면 보상을 고르고, 5턴마다 계절 목표와 위기가 찾아옵니다. <b>명성 ' + C.prestigeTarget({asc:0}) + '</b>를 넘기면 왕관을 얻습니다.' },
-      { art: ['e_migrants', 'i_crest'], title: '5. 사건과 시너지', text: '계절 3턴째에는 <b>돌발 사건</b>이 열려 선택에 따라 자원·유물·위기 완화를 얻습니다. 같은 계열 건물 3채를 모으면 <b>시너지</b>가 켜집니다.' }
+      { art: ['e_migrants', 'i_crest'], title: '5. 사건과 시너지', text: '계절 3턴째에는 <b>돌발 사건</b>이 열려 선택에 따라 자원·유물·위기 완화를 얻습니다. 고른 선택은 <b>연쇄 사건</b>으로 이어지기도 합니다. 같은 계열 건물 3채를 모으면 <b>시너지</b>가 켜집니다.' }
     ];
     let idx = 0;
     const root = openModal();
@@ -817,7 +819,7 @@
     const head = el('div', 'evHead');
     head.appendChild(imgEl(ev.art, 'evArt'));
     const hd = el('div', 'evHeadText');
-    hd.innerHTML = '<div class="evKicker"><img src="' + assetUrl(season.icon) + '">' + esc(season.name) + ' · 왕국 사건</div>' +
+    hd.innerHTML = '<div class="evKicker"><img src="' + assetUrl(season.icon) + '">' + esc(season.name) + ' · ' + (ev.chain ? '연쇄 사건' : '왕국 사건') + '</div>' +
       '<h2>' + esc(ev.name) + '</h2>' +
       '<div class="evTurn">' + st.turn + '턴</div>';
     head.appendChild(hd);
@@ -826,7 +828,8 @@
     sheet.appendChild(el('p', 'evText', esc(ev.text)));
 
     const list = el('div', 'evChoices');
-    ev.choices.forEach((ch, i) => {
+    const choices = C.eventChoices(st, ev);
+    choices.forEach((ch, i) => {
       const ok = C.eventCostOk(st, ch);
       const b = el('button', 'evChoice' + (ok ? '' : ' broke'));
       b.innerHTML = '<div class="evIdx">' + (i + 1) + '</div>' +
@@ -990,6 +993,16 @@
       const note = el('div', 'dailyNote');
       note.innerHTML = '오늘의 왕국 완주 · 기록이 저장되었습니다.';
       sheet.appendChild(note);
+    }
+    const total = C.recordsFor(st.mode, C.todayKey()).length;
+    if (r.placement != null && r.placement >= 0) {
+      const rec = el('div', 'recNote');
+      rec.innerHTML = '<b>' + (st.mode === 'daily' ? '오늘의 왕국' : '일반 왕국') + ' 기록 ' + (r.placement + 1) + '위</b>' +
+        ' / ' + total + '건에 올랐습니다';
+      const view = el('button', 'linkBtn', '기록 보기');
+      view.addEventListener('click', () => { closeModal(); openRecords(st.mode === 'daily' ? 'daily' : 'general'); });
+      rec.appendChild(view);
+      sheet.appendChild(rec);
     }
     if (!v) {
       const tip = el('div', 'dailyNote');
@@ -1191,6 +1204,7 @@
     };
     mk('계속하기', closeModal, 'primary');
     mk('왕국 연대기', () => { closeModal(); openLogSheet(); });
+    mk('최고 기록', () => { closeModal(); openRecords(C.st && C.st.mode === 'daily' ? 'daily' : 'general'); });
     mk('유물 보기', () => { closeModal(); openRelicList(); });
     mk('도감', () => { closeModal(); openCodex(); });
     mk('업적', () => { closeModal(); openAch(); });
@@ -1289,13 +1303,19 @@
         });
       } else if (tab === 'event') {
         C.EVENT.forEach(ev => {
-          const seasonName = ev.season < 0 ? '어느 계절' : C.SEASON[ev.season].name;
+          const seasonName = ev.seasons ? ev.seasons.map(i => C.SEASON[i].name).join('·') :
+            (ev.season < 0 ? '어느 계절' : C.SEASON[ev.season].name);
+          const marks = [seasonName].concat(ev.chain ? ['연쇄'] : []).concat(ev.needsCrisis ? ['위기 연동'] : []);
           const item = el('div', 'codexItem evCodex');
           item.appendChild(imgEl(ev.art, 'evThumb'));
-          const ci = el('div', 'ci', '<div class="cn">' + esc(ev.name) + ' <span class="ctag">' + seasonName + '</span></div>' +
+          const ci = el('div', 'ci', '<div class="cn">' + esc(ev.name) + ' ' +
+            marks.map(m => '<span class="ctag">' + esc(m) + '</span>').join(' ') + '</div>' +
             '<div class="cd">' + esc(ev.text) + '</div>');
           const ch = el('div', 'evChoicesMini');
-          ev.choices.forEach(c => ch.appendChild(el('div', 'evMini', '<b>' + esc(c.label) + '</b> ' + esc(c.desc))));
+          C.eventChoices({ crisis: null }, ev).forEach(c => ch.appendChild(el('div', 'evMini',
+            '<b>' + esc(c.label) + '</b> ' + esc(c.desc))));
+          const cond = ev.choices.filter(c => c.whenCrisis).length;
+          if (cond) ch.appendChild(el('div', 'evMini cond', '· 위기가 거셀 때만 열리는 선택지 ' + cond + '개'));
           ci.appendChild(ch);
           item.appendChild(ci);
           list.appendChild(item);
@@ -1351,6 +1371,93 @@
     btns.appendChild(b); sheet.appendChild(btns);
   }
 
+  /* ================= 최고 기록 (로컬 리더보드) ================= */
+  function openRecords(mode) {
+    mode = mode || 'daily';
+    let dateKey = C.todayKey();
+    const root = openModal();
+    const sheet = $('.sheet', root);
+    const paint = () => {
+      sheet.innerHTML = '<h2>최고 기록</h2><p class="sub">이 기기에 남은 왕국 기록입니다. 명성 순으로 상위 10건을 보여 줍니다.</p>';
+      const tabs = el('div', 'tabRow');
+      [['daily', '오늘의 왕국'], ['general', '일반 왕국']].forEach(d => {
+        const b = el('button', 'tab' + (mode === d[0] ? ' on' : ''), d[1]);
+        b.addEventListener('click', () => { mode = d[0]; dateKey = C.todayKey(); A.sfx('click'); paint(); });
+        tabs.appendChild(b);
+      });
+      sheet.appendChild(tabs);
+
+      if (mode === 'daily') {
+        const dates = C.dailyDates();
+        if (dates.length) {
+          const chips = el('div', 'dateRow');
+          dates.slice(0, 7).forEach(k => {
+            const b = el('button', 'dateChip' + (k === dateKey ? ' on' : ''), k.slice(5).replace('-', '.'));
+            b.addEventListener('click', () => { dateKey = k; A.sfx('click'); paint(); });
+            chips.appendChild(b);
+          });
+          sheet.appendChild(chips);
+        }
+      }
+
+      const list = C.recordsFor(mode, dateKey).slice(0, 10);
+      if (!list.length) {
+        sheet.appendChild(el('div', 'dailyNote', mode === 'daily'
+          ? '이 날의 기록이 아직 없습니다. 오늘의 왕국에 도전해 보세요.'
+          : '아직 남긴 기록이 없습니다. 왕국을 하나 완주해 보세요.'));
+      } else {
+        const box = el('div', 'recList');
+        list.forEach((e, i) => {
+          const L = C.LEADER[e.leader] || C.LEADER.pioneer;
+          const row = el('div', 'recRow' + (i === 0 ? ' top' : ''));
+          const cell = el('div', 'rc');
+          cell.innerHTML = '<div class="rn"><span class="rk">' + (i + 1) + '</span> <b>' + esc(L.short) + '</b>' +
+            ' · 승천 ' + e.asc + ' <span class="rgd g' + esc(e.g) + '">' + esc(e.g) + '</span></div>' +
+            '<div class="rs">명성 ' + fmt(e.p) + ' / ' + e.target + ' · ' + esc(e.rank || '') + '</div>' +
+            '<div class="rs seed">' + esc(e.seed || '-') + '</div>';
+          row.appendChild(cell);
+          if (mode === 'general' || e.date === C.todayKey()) {
+            const go = el('button', 'btn small ghost', '도전');
+            go.addEventListener('click', () => startFromRecord(e, mode));
+            row.appendChild(go);
+          }
+          box.appendChild(row);
+        });
+        sheet.appendChild(box);
+        sheet.appendChild(el('p', 'seedHint', '도전을 누르면 같은 시드·지도자·승천으로 새 왕국을 시작합니다.'));
+      }
+
+      const btns = el('div', 'sheetBtns');
+      const b = el('button', 'btn primary', '닫기');
+      b.addEventListener('click', closeModal);
+      btns.appendChild(b); sheet.appendChild(btns);
+    };
+    paint();
+  }
+
+  function startFromRecord(e, mode) {
+    const go = () => {
+      C.meta.lastLeader = e.leader; C.meta.lastAsc = e.asc; C.meta.lastSeed = e.seed; C.saveMeta();
+      closeModal();
+      C.clearSave();
+      C.newRun({ seedText: e.seed, leader: e.leader, asc: e.asc, mode: mode === 'daily' ? 'daily' : 'campaign', retry: true });
+      enterGame();
+      A.sfx('season');
+    };
+    if (!C.hasSave()) { go(); return; }
+    const root = openModal();
+    const sheet = $('.sheet', root);
+    sheet.innerHTML = '<h2>같은 시드로 도전</h2><p class="sub">진행 중인 왕국의 저장 기록은 사라집니다. 계속하시겠습니까?</p>' +
+      '<div class="dailyNote">' + esc(C.LEADER[e.leader] ? C.LEADER[e.leader].short : '') + ' · 승천 ' + e.asc + ' · 시드 ' + esc(e.seed) + '</div>';
+    const btns = el('div', 'sheetBtns');
+    const no = el('button', 'btn ghost', '취소');
+    no.addEventListener('click', () => { closeModal(); openRecords(mode); });
+    const yes = el('button', 'btn primary', '새로 시작');
+    yes.addEventListener('click', go);
+    btns.appendChild(no); btns.appendChild(yes);
+    sheet.appendChild(btns);
+  }
+
   function openHelp() {
     const root = openModal();
     const sheet = $('.sheet', root);
@@ -1362,7 +1469,8 @@
       '<p><b>4.</b> 턴을 마치면 생산과 유지비(식량)를 정산하고 보상을 하나 고릅니다. 5턴마다 계절이 바뀌며 목표와 위기가 찾아옵니다.</p>' +
       '<p><b>5.</b> 계절 3턴째에는 <b>돌발 사건</b>이 열립니다. 선택에 따라 자원·카드·유물을 얻거나 이번 계절 위기를 덜어냅니다.</p>' +
       '<p><b>6.</b> 모든 건물에는 상업·농업·신앙·군사·마도 계열이 있습니다. 같은 계열 3채면 <b>시너지 1단계</b>, 6채면 2단계가 켜집니다.</p>' +
-      '<p><b>7.</b> 20턴 동안 명성 목표를 넘기면 왕관을 얻습니다.</p>' +
+      '<p><b>7.</b> 사건에서 고른 선택은 다음 계절의 <b>연쇄 사건</b>으로 이어지고, 계절 위기가 거셀 때만 열리는 선택지도 있습니다.</p>' +
+      '<p><b>8.</b> 20턴 동안 명성 목표를 넘기면 왕관을 얻습니다. 완주한 왕국은 최고 기록에 남아 같은 시드로 다시 도전할 수 있습니다.</p>' +
       '<p style="color:#8a6f42">왕성은 매 턴 금화 3과 명성 1을 냅니다. 식량이 모자라면 궁핍에 빠져 명성을 잃습니다.</p>' +
       '</div>';
     const btns = el('div', 'sheetBtns');
@@ -1425,6 +1533,9 @@
   UI.refresh = function () { renderAll(); };
   UI.openSeasonNow = function () { if (C.st && C.st.phase === 'season') openSeasonModal(C.st.seasonResult); };
   UI.openResultNow = function () { openResultModal(); };
+  UI.openEventNow = function () { closeModal(); if (C.st) { C.st.phase = 'event'; openEventModal(); } };
+  UI.openDraftNow = function () { closeModal(); openDraftModal(); };
+  UI.openRecordsNow = function (m) { closeModal(); openRecords(m); };
   UI.screen = function () { return document.body.dataset.screen; };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

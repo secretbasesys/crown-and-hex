@@ -228,7 +228,7 @@
     const keys = Object.keys(st.board);
     const producers = [], consumers = [];
     let buildings = 0, granaries = 0, chapels = 0, tradePost = false, defense = 0, forests = 0;
-    let guildCount = 0, shops = 0;
+    let guildCount = 0, shops = 0, harborCount = 0;
     const aqueducts = [];
     const tagCount = {};
     Object.keys(C.TAGS).forEach(t => { tagCount[t] = 0; });
@@ -244,6 +244,7 @@
       if (t === 'trade') tradePost = true;
       if (t === 'aqueduct') aqueducts.push(k);
       if (t === 'guild') guildCount++;
+      if (t === 'harbor') harborCount++;
       if (t === 'village' || t === 'market') shops++;
       if (hx.t === 'forest') forests++;
       defense += (C.BUILD[t].defense || 0);
@@ -345,6 +346,7 @@
       else if (p.res === 'defense') defense += n;
     });
     if (hasR('r_crown')) prestige += 1;
+    if (leader.perks.defensePrestige) prestige += Math.floor(defense / leader.perks.defensePrestige);
 
     consumers.forEach(c => {
       const def = C.BUILD[c.t];
@@ -356,6 +358,14 @@
       if (hasR('r_scales')) bm.market = (bm.market || 1) * 1.5;
       if (bm[c.t]) Object.keys(out).forEach(s => { out[s] = Math.round(out[s] * bm[c.t]); });
       if (hasR('r_anvil') && c.t === 'forge') { out.gold = (out.gold || 0) + 1; }
+      /* v2.4 신규 건물의 이웃 시너지 (공급이 이어진 건물만) */
+      if (c.tier > 0 && def.nearMine) {
+        const near = producers.filter(p => p.t === 'mine' &&
+          C.HEX.dist(C.HEX.parse(p.key), C.HEX.parse(c.key)) <= 1).length;
+        if (near) out.gold = (out.gold || 0) + near * def.nearMine.gold;
+      }
+      if (c.tier > 0 && def.perChapel && chapels) out.prestige = (out.prestige || 0) + chapels * def.perChapel.prestige;
+      if (c.tier > 0 && harborCount && (c.t === 'shipyard' || c.t === 'trade')) out.gold = (out.gold || 0) + harborCount * 2;
       if (plague > 0 && c.tier > 0) Object.keys(out).forEach(s => { out[s] = Math.max(0, Math.round(out[s] * (1 - plague))); });
       if (st.famine && c.tier > 0) Object.keys(out).forEach(s => { out[s] = Math.max(0, Math.floor(out[s] / 2)); });
       c.out = out;
@@ -373,7 +383,7 @@
       inc: inc, prestige: prestige, upkeep: upkeep, defense: defense,
       links: links, producers: producers, consumers: consumers,
       buildings: buildings, link2: link2, relief: relief,
-      syn: tagCount, synTier: synTier,
+      syn: tagCount, synTier: synTier, harbors: harborCount,
       banditLoss: (crisis && crisis.id === 'bandit') ? Math.max(0, 3 + cs * 2 - relief * 2 - defense * 2) : 0,
       plague: plague
     };

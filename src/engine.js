@@ -43,7 +43,7 @@
     const seed = C.hashSeed(seedText);
     const asc = Math.max(0, Math.min(8, opts.asc || 0));
     const ascD = C.ASC[asc];
-    const leaderId = opts.leader || (mode === 'daily' ? ['pioneer', 'merchant', 'smith', 'mage', 'river', 'warden', 'saint'][seed % 7] : 'pioneer');
+    const leaderId = opts.leader || (mode === 'daily' ? C.LEADER_IDS[seed % C.LEADER_IDS.length] : 'pioneer');
     const L = C.LEADER[leaderId];
 
     const st = {
@@ -62,6 +62,7 @@
       crisis: null, crisisPower: ascD.crisis, goal: null,
       seasonFirstUsed: false, famine: false, charge: 1,
       bonus: { defense: L.perks.defense || 0, gold: 0 }, crisisRelief: 0, eventsSeen: [], pendingEvent: null,
+      flags: {}, recordPlacement: null,
       log: [], stats: {
         built: 1, cardsPlayed: 0, tier3Best: 0, tier2Best: 0, relics: 1,
         routes: 0, reclaimed: 0, peakPrestige: 0, famineCount: 0,
@@ -131,11 +132,35 @@
   C.rollEvent = function (st) {
     const season = Math.floor((st.turn - 1) / 5) % 4;
     const seen = st.eventsSeen || [];
-    const pool = C.EVENT.filter(e => e.season === season || e.season === -1);
+    const pool = C.EVENT.filter(e => {
+      const fits = e.seasons ? e.seasons.indexOf(season) >= 0 : (e.season === season || e.season === -1);
+      return fits && C.eventVisible(st, e);
+    });
+    const rng = C.rng((st.seed ^ (st.turn * 6709 + 17)) >>> 0);
+    // 연속 사건: 앞선 선택이 살아 있으면 먼저 이어 준다
+    const chain = pool.filter(e => e.chain && seen.indexOf(e.id) < 0);
+    if (chain.length) return { id: chain[Math.floor(rng() * chain.length)].id };
     let fresh = pool.filter(e => seen.indexOf(e.id) < 0);
     if (!fresh.length) { fresh = pool; st.eventsSeen = []; }
-    const rng = C.rng((st.seed ^ (st.turn * 6709 + 17)) >>> 0);
+    if (!fresh.length) return null;
     return { id: fresh[Math.floor(rng() * fresh.length)].id };
+  };
+
+  /* 사건이 지금 조건(앞선 선택·계절 위기)을 만족하는지 */
+  C.eventVisible = function (st, ev) {
+    if (!ev) return false;
+    if (ev.requires) {
+      const flags = st.flags || {};
+      if (!ev.requires.every(f => flags[f])) return false;
+    }
+    if (ev.needsCrisis && (!st.crisis || st.crisis.id !== ev.needsCrisis)) return false;
+    return true;
+  };
+
+  /* 지금 고를 수 있는 선택지 (위기 조건부 선택지 포함) */
+  C.eventChoices = function (st, ev) {
+    if (!ev) return [];
+    return ev.choices.filter(ch => !ch.whenCrisis || (st.crisis && st.crisis.id === ch.whenCrisis));
   };
 
   C.pendingEventDef = function (st) {
@@ -159,6 +184,10 @@
     if (fx.prestige) st.prestige = Math.max(0, st.prestige + fx.prestige);
     if (fx.defense) st.bonus.defense = (st.bonus.defense || 0) + fx.defense;
     if (fx.crisisRelief) st.crisisRelief = (st.crisisRelief || 0) + fx.crisisRelief;
+    if (fx.goldPerTurn) {
+      st.bonus.gold = (st.bonus.gold || 0) + fx.goldPerTurn;
+      parts.push('매 턴 금화 +' + fx.goldPerTurn);
+    }
     if (fx.reclaim) {
       const ruins = Object.keys(st.board).filter(k => st.board[k].t === 'ruins' && !st.board[k].b);
       for (let i = 0; i < fx.reclaim && i < ruins.length; i++) { st.board[ruins[i]].t = 'meadow'; st.stats.reclaimed++; }
@@ -199,15 +228,18 @@
     const st = C.st;
     const def = C.pendingEventDef(st);
     if (!def) return { ok: false };
-    const ch = def.choices[i];
+    const ch = C.eventChoices(st, def)[i];
     if (!ch) return { ok: false };
     if (ch.cost && !C.canAfford(st, ch.cost)) return { ok: false, reason: C.poorText(st, ch.cost) };
     if (ch.cost) {
       ['gold', 'wood', 'iron', 'grain'].forEach(k => { if (ch.cost[k]) st.res[k] -= ch.cost[k]; });
     }
     const msg = C.applyFx(st, ch.fx || {});
+    st.flags = st.flags || {};
+    if (ch.flag) st.flags[ch.flag] = true;
     st.eventsSeen.push(def.id);
     st.stats.events = (st.stats.events || 0) + 1;
+    if (def.chain) st.stats.chains = (st.stats.chains || 0) + 1;
     C.log('«' + def.name + '» · ' + ch.label + (msg ? ' — ' + msg : ''), 'event');
     st.pendingEvent = null;
     C.evaluate(st);
@@ -387,7 +419,9 @@
     const before = C.evaluate(st);
     const clone = {
       res: Object.assign({}, st.res), board: {}, relics: st.relics, leader: st.leader,
-      asc: st.asc, crisis: st.crisis, famine: st.famine
+      asc: st.asc, crisis: st.crisis, famine: st.famine,
+      bonus: Object.assign({}, st.bonus || {}), crisisRelief: st.crisisRelief,
+      seasonFirstUsed: st.seasonFirstUsed, flags: st.flags
     };
     Object.keys(st.board).forEach(k => { clone.board[k] = { q: st.board[k].q, r: st.board[k].r, t: st.board[k].t, b: st.board[k].b ? Object.assign({}, st.board[k].b) : null }; });
     const hx = clone.board[key];
@@ -881,6 +915,8 @@
       rank: C.RANK[rankIdx].name, golden: st.stats.tier3Best, maxLinks: st.stats.maxLinks || 0
     };
     st.result.grade = C.gradeOf(st.result);
+    st.result.placement = C.recordRun(st, st.result);
+    st.recordPlacement = st.result.placement;
     const m = C.meta;
     m.games++;
     if (victory) {
@@ -899,6 +935,38 @@
     C.checkAch(true);
     C.clearSave();
     return st.result;
+  };
+
+  /* ---------- 기록(로컬 리더보드) ---------- */
+  C.recordKeyOf = function (st) {
+    return st.mode === 'daily' ? C.todayKey() : 'general';
+  };
+  C.recordsFor = function (mode, dateKey) {
+    const m = C.meta;
+    if (!m.records) m.records = { daily: {}, general: [] };
+    if (!m.records.daily) m.records.daily = {};
+    if (!m.records.general) m.records.general = [];
+    if (mode === 'daily') return m.records.daily[dateKey || C.todayKey()] || [];
+    return m.records.general;
+  };
+  C.dailyDates = function () {
+    const d = (C.meta.records && C.meta.records.daily) || {};
+    return Object.keys(d).filter(k => (d[k] || []).length).sort().reverse();
+  };
+  C.recordRun = function (st, r) {
+    const m = C.meta;
+    const list = C.recordsFor(st.mode, C.todayKey());
+    if (st.mode === 'daily' && !m.records.daily[C.todayKey()]) m.records.daily[C.todayKey()] = list;
+    const entry = {
+      seed: r.seedText || '', leader: r.leader, asc: r.asc, g: r.grade.g, p: r.prestige,
+      target: r.target, rank: r.rank || '', win: !!r.victory, mode: st.mode,
+      date: C.todayKey(), ts: Date.now()
+    };
+    list.push(entry);
+    list.sort((a, b) => (b.p - a.p) || (b.asc - a.asc) || ((b.win ? 1 : 0) - (a.win ? 1 : 0)));
+    while (list.length > 40) list.pop();
+    C.saveMeta();
+    return list.indexOf(entry);
   };
 
   C.continueEndless = function () {
@@ -973,8 +1041,13 @@
     }
     const lwAll = Object.keys(m.leadersWon || {}).filter(k => k && m.leadersWon[k] > 0);
     if (lwAll.length >= 5) unlock('a_leader5');
+    if (lwAll.length >= 7) unlock('a_leader7');
     if ((m.retries || 0) >= 1) unlock('a_retry');
     if (st.relics.length >= 28) unlock('a_r28');
+    if (st.victory && st.asc >= 6) unlock('a_asc6');
+    if ((st.stats.chains || 0) >= 1) unlock('a_chain');
+    if (['smelter', 'cathedral', 'harbor'].every(t => Object.keys(st.board).some(k => st.board[k].b && st.board[k].b.t === t))) unlock('a_new3');
+    if (st.recordPlacement === 0) unlock('a_rec1');
     if (got.length) { C.saveMeta(); if (C.onAch) { try { C.onAch(got); } catch (e) {} } }
     return got;
   };

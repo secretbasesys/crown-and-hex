@@ -20,7 +20,8 @@ def resolve(pg, maxsteps=8):
             return ph
         if pg.locator("#modalRoot .evChoice").count():
             pg.evaluate("""() => { const ev = CAH.pendingEventDef(); if (!ev) return;
-              for (let i=0;i<ev.choices.length;i++){ if (CAH.eventCostOk(CAH.st, ev.choices[i])) { document.querySelectorAll('#modalRoot .evChoice')[i].click(); return; } } }""")
+              const chs = CAH.eventChoices(CAH.st, ev);
+              for (let i=0;i<chs.length;i++){ if (CAH.eventCostOk(CAH.st, chs[i])) { document.querySelectorAll('#modalRoot .evChoice')[i].click(); return; } } }""")
         elif pg.locator("#modalRoot .draftOpt").count():
             pg.locator("#modalRoot .draftOpt").first.click()
         elif pg.locator("#modalRoot .sheetBtns .btn").count():
