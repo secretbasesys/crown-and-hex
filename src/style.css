@@ -27,6 +27,9 @@ html, body {
   overscroll-behavior: none;
   touch-action: manipulation;
   user-select: none;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  line-break: strict;
 }
 
 #app {
@@ -403,10 +406,10 @@ html, body {
   padding: 7px; cursor: pointer; color: #2a1d10;
   clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
 }
-.leaderCard img { width: 54px; height: 54px; image-rendering: pixelated; flex: 0 0 54px; background: #2f4a33; border: 1px solid #6b5a38; }
-.leaderCard .lcName { font-size: 12.5px; font-weight: 900; line-height: 1.2; }
-.leaderCard .lcTitle { font-size: 9.5px; color: #7a6440; margin-top: 1px; }
-.leaderCard .lcPerk { font-size: 9.5px; color: #4f3f24; line-height: 1.35; margin-top: 4px; }
+.leaderCard img { width: 44px; height: 44px; image-rendering: pixelated; flex: 0 0 44px; background: #2f4a33; border: 1px solid #6b5a38; }
+.leaderCard .lcName { font-size: 12px; font-weight: 900; line-height: 1.2; letter-spacing: -.03em; }
+.leaderCard .lcTitle { font-size: 9px; color: #7a6440; margin-top: 1px; line-height: 1.25; }
+.leaderCard .lcPerk { font-size: 9px; color: #4f3f24; line-height: 1.35; margin-top: 4px; }
 .leaderCard.sel { border-color: #d9a63c; box-shadow: 0 0 0 2px #ffe9a8 inset, 0 0 0 2px #b8892c; background: linear-gradient(180deg, #fffdf2, #f2e0b6); }
 .ascRow { display: flex; align-items: center; gap: 8px; margin-top: 12px; background: rgba(0,0,0,.06); padding: 7px 9px; border: 1px solid #c3ab7c; }
 .ascRow .lbl { font-size: 10px; letter-spacing: .12em; color: #7a6440; }
