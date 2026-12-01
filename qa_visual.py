@@ -79,7 +79,7 @@ with sync_playwright() as p:
     errs = []
     pg.on('pageerror', lambda e: errs.append('PAGE:' + str(e)))
     pg.on('console', lambda m: errs.append('CONS:' + m.text) if m.type == 'error' else None)
-    pg.goto('file:///workspace/downloads/crown-and-hex.html'); pg.wait_for_timeout(500)
+    pg.goto('file:///workspace/downloads/crown-and-hex.html'); pg.wait_for_timeout(400); pg.evaluate('CAH.meta.tutorialDone = true; CAH.saveMeta();')
     pg.evaluate("CAH.UI.testStart({leader:'merchant', asc:0, seedText:'vis-1'})")
     pg.wait_for_timeout(600)
     placed = pg.evaluate(BUILD)

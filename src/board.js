@@ -148,6 +148,8 @@
     Object.keys(def.cost || {}).forEach(k => { cost[k] = def.cost[k]; });
     const leader = C.LEADER[st.leader];
     if (type === 'farm' && leader.perks.farmCost) cost.gold = Math.max(0, (cost.gold || 0) - leader.perks.farmCost);
+    const bc = leader.perks.buildCost && leader.perks.buildCost[type];
+    if (bc) Object.keys(bc).forEach(k => { cost[k] = Math.max(0, (cost[k] || 0) + bc[k]); });
     if (hex && hex.t === 'forest' && st.relics.indexOf('r_moss') >= 0) cost.wood = Math.max(0, (cost.wood || 0) - 1);
     let half = false;
     if (hex && hex.t === 'ruins' && st.relics.indexOf('r_key') >= 0) half = true;
@@ -186,7 +188,7 @@
   /* ---------- 공급망·산출 계산 ---------- */
   const TIER_MULT = [0, 1, 1.5, 2];
   C.TIER_NAME = ['공급 없음', '자립', '번영', '황금기'];
-  C.TIER_COLOR = ['#b45a5a', '#efe7c9', '#ff9f4a', '#ffd84d'];
+  C.TIER_COLOR = ['#b45a5a', '#d8cba0', '#ff9f4a', '#ffd84d'];
 
   C.evaluate = function (st) {
     const hasR = (id) => st.relics.indexOf(id) >= 0;

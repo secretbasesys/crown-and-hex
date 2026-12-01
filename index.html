@@ -503,6 +503,12 @@ html, body {
 @media (max-width: 899px) {
   #btn-charge { display: none !important; }
 }
+.miCharge {
+  flex: 0 0 auto; border: 1px solid #7f9a63; background: rgba(120,180,220,.16);
+  color: #cfe8ff; font: inherit; font-size: 9.5px; font-weight: 800; padding: 3px 7px;
+  cursor: pointer; clip-path: polygon(3px 0, 100% 0, 100% calc(100% - 3px), calc(100% - 3px) 100%, 0 100%, 0 3px);
+}
+.miCharge:disabled { opacity: .4; }
 @media (min-width: 900px) {
   #btn-charge.hidden { display: none !important; }
 }
@@ -648,6 +654,7 @@ html, body {
       <div class="miRow">
         <span class="miLabel">유물</span>
         <div id="mobileRelics" class="relicList"></div>
+        <button id="btn-charge-m" class="miCharge hidden">별의 수정</button>
         <span class="miDeck" id="mobileDeck">덱 -</span>
       </div>
       <div class="miIncome" id="mobileIncome"></div>
@@ -686,7 +693,7 @@ window.CAH = window.CAH || {};
 (function (C) {
   'use strict';
 
-  C.VERSION = '1.1.0';
+  C.VERSION = '1.2.0';
   C.RADIUS = 3;
 
   C.TERRAIN = {
@@ -718,7 +725,7 @@ window.CAH = window.CAH || {};
       cost: { gold: 6, wood: 2 }
     },
     lumber: {
-      name: '벌목장', sprite: 'b_lumber', kind: 'producer', res: 'wood', base: 2,
+      name: '벌목장', sprite: 'b_lumber', kind: 'producer', res: 'wood', base: 3,
       terrain: ['forest'], terrainBonus: { forest: 1 },
       desc: '목재를 캡니다. 숲에서 +1.',
       cost: { gold: 6 }
@@ -873,28 +880,28 @@ window.CAH = window.CAH || {};
     pioneer: {
       name: '개척왕 아르덴', short: '개척왕', portrait: 'l_pioneer', relic: 'r_banner',
       start: { gold: 30, wood: 8, iron: 4, grain: 6 },
-      perks: { farmCost: 1 },
+      perks: { farmCost: 1, buildCost: { windmill: { gold: 1 } } },
       desc: '새 땅을 밟는 젊은 왕. 농장 값이 1 싸고 목재를 넉넉히 들고 시작합니다.',
       deck: ['c_farm', 'd_reclaim']
     },
     merchant: {
       name: '상인길드장 미라', short: '길드장', portrait: 'l_merchant', relic: 'r_seal',
       start: { gold: 42, wood: 10, iron: 4, grain: 6 },
-      perks: { buildMult: { market: 1.5, village: 1.5 }, gold: 3 },
+      perks: { buildMult: { market: 1.5, village: 1.5 }, gold: 3, buildCost: { market: { gold: 2 }, village: { gold: 1 }, trade: { wood: 1 } } },
       desc: '금화 45로 시작하고 마을·시장 산출이 50% 늘어납니다. 교역로가 처음부터 열려 있습니다.',
       deck: ['c_market', 'd_route']
     },
     smith: {
       name: '대장장이 그로운', short: '대장장이', portrait: 'l_smith', relic: 'r_anvil',
       start: { gold: 28, wood: 9, iron: 10, grain: 6 },
-      perks: { producerFlatBuild: { mine: 1 }, buildMult: { forge: 1.5 }, iron: 2 },
+      perks: { producerFlatBuild: { mine: 1 }, buildMult: { forge: 1.5 }, iron: 2, buildCost: { forge: { gold: 2, iron: 1 }, mine: { gold: 1 }, watch: { iron: 1 } } },
       desc: '철재 10을 들고 시작합니다. 광산 +1, 대장간 산출 50%.',
       deck: ['c_forge', 'd_artisan']
     },
     mage: {
       name: '왕실마도사 셀린', short: '마도사', portrait: 'l_mage', relic: 'r_crystal',
       start: { gold: 32, wood: 9, iron: 7, grain: 6 },
-      perks: { buildMult: { mage: 2, observatory: 1.5 } },
+      perks: { buildMult: { mage: 2, observatory: 1.5 }, buildCost: { mage: { gold: 3 }, observatory: { gold: 3 }, chapel: { gold: 1 } } },
       desc: '마탑 산출이 두 배입니다. 별의 수정으로 계절마다 자원을 보충합니다.',
       deck: ['c_mage', 'd_vision']
     }
@@ -917,7 +924,7 @@ window.CAH = window.CAH || {};
     { kind: 'prestigeGain', text: '이번 계절 명성 +%n', base: 7, step: 5 },
     { kind: 'buildings', text: '건물 %n채 세우기', base: 4, step: 3 },
     { kind: 'tier2', text: '번영 이상 %n곳', base: 1, step: 1 },
-    { kind: 'gold', text: '금화 %n 보유', base: 22, step: 7 },
+    { kind: 'seasonBuilds', text: '이번 계절 건물 %n채', base: 2, step: 1 },
     { kind: 'links', text: '공급망 %n개 잇기', base: 3, step: 2 }
   ];
 
@@ -1121,6 +1128,8 @@ window.CAH = window.CAH || {};
     Object.keys(def.cost || {}).forEach(k => { cost[k] = def.cost[k]; });
     const leader = C.LEADER[st.leader];
     if (type === 'farm' && leader.perks.farmCost) cost.gold = Math.max(0, (cost.gold || 0) - leader.perks.farmCost);
+    const bc = leader.perks.buildCost && leader.perks.buildCost[type];
+    if (bc) Object.keys(bc).forEach(k => { cost[k] = Math.max(0, (cost[k] || 0) + bc[k]); });
     if (hex && hex.t === 'forest' && st.relics.indexOf('r_moss') >= 0) cost.wood = Math.max(0, (cost.wood || 0) - 1);
     let half = false;
     if (hex && hex.t === 'ruins' && st.relics.indexOf('r_key') >= 0) half = true;
@@ -1159,7 +1168,7 @@ window.CAH = window.CAH || {};
   /* ---------- 공급망·산출 계산 ---------- */
   const TIER_MULT = [0, 1, 1.5, 2];
   C.TIER_NAME = ['공급 없음', '자립', '번영', '황금기'];
-  C.TIER_COLOR = ['#b45a5a', '#efe7c9', '#ff9f4a', '#ffd84d'];
+  C.TIER_COLOR = ['#b45a5a', '#d8cba0', '#ff9f4a', '#ffd84d'];
 
   C.evaluate = function (st) {
     const hasR = (id) => st.relics.indexOf(id) >= 0;
@@ -1336,7 +1345,7 @@ window.CAH = window.CAH || {};
         iron: Math.max(0, L.start.iron - Math.floor(ascD.start / 4)),
         grain: L.start.grain
       },
-      prestige: 0, seasonStartPrestige: 0,
+      prestige: 0, seasonStartPrestige: 0, seasonBuilds: 0,
       board: C.genBoard(seed),
       hand: [], deck: [], discard: [],
       relics: [L.relic],
@@ -1379,10 +1388,12 @@ window.CAH = window.CAH || {};
     const eco = st.eco || C.evaluate(st);
     switch (goal.kind) {
       case 'prestige': return st.prestige;
+      case 'prestigeGain': return Math.max(0, st.prestige - (st.seasonStartPrestige || 0));
       case 'buildings': return eco.buildings;
       case 'tier2': return eco.consumers.filter(c => c.tier >= 2).length;
       case 'gold': return st.res.gold;
-      case 'links': return eco.links.length > 0 ? eco.consumers.filter(c => c.links > 0).length : 0;
+      case 'seasonBuilds': return st.seasonBuilds || 0;
+      case 'links': return eco.consumers.filter(c => c.links > 0).length;
       default: return 0;
     }
   };
@@ -1490,15 +1501,35 @@ window.CAH = window.CAH || {};
     if (!card) return { mode: 'blocked' };
     st.preview = null;
     if (card.type === 'building') {
-      const cost = C.costOf(st, card.build, { t: 'meadow' });
-      const afford = C.canAfford(st, cost);
       st.sel = { i: i };
       st.target = null;
-      if (!afford) {
-        const cost0 = C.costOf(st, card.build, null);
-        return { mode: 'poor', reason: C.poorText(st, cost0) };
+      const def = C.BUILD[card.build];
+      let openTerrain = 0;
+      Object.keys(st.board).forEach(k => {
+        const hx = st.board[k];
+        if (hx.b) return;
+        if (def.terrain && def.terrain.indexOf(hx.t) < 0) return;
+        openTerrain++;
+      });
+      const places = Object.keys(C.placeableSet()).length;
+      if (!openTerrain) {
+        st.sel = null;
+        const names = def.terrain ? def.terrain.map(t => C.TERRAIN[t].name).join('·') : '지을 수 있는';
+        return { mode: 'noPlace', reason: names + ' 땅이 없습니다' };
       }
-      return { mode: 'place', count: Object.keys(C.placeableSet()).length };
+      if (!places) {
+        let cheapest = null;
+        Object.keys(st.board).forEach(k => {
+          const hx = st.board[k];
+          if (hx.b) return;
+          if (def.terrain && def.terrain.indexOf(hx.t) < 0) return;
+          const c = C.costOf(st, card.build, hx);
+          const w = (c.gold || 0) + (c.wood || 0) * 2 + (c.iron || 0) * 2;
+          if (!cheapest || w < cheapest.w) cheapest = { w: w, c: c };
+        });
+        return { mode: 'poor', reason: C.poorText(st, cheapest ? cheapest.c : def.cost) };
+      }
+      return { mode: 'place', count: places };
     }
     // 칙령
     if (card.cost && !C.canAfford(st, card.cost)) return { mode: 'poor', reason: C.poorText(st, card.cost) };
@@ -1596,6 +1627,7 @@ window.CAH = window.CAH || {};
     st.discard.push(cardId);
     if (st.relics.indexOf('r_banner') >= 0) st.seasonFirstUsed = true;
     st.stats.built++;
+    st.seasonBuilds = (st.seasonBuilds || 0) + 1;
     st.stats.turnBuilds = (st.stats.turnBuilds || 0) + 1;
     st.stats.maxTurnBuilds = Math.max(st.stats.maxTurnBuilds, st.stats.turnBuilds);
     st.sel = null; st.preview = null;
@@ -1828,6 +1860,7 @@ window.CAH = window.CAH || {};
     st.goal = C.rollGoal(st, nextSeason);
     st.seasonFirstUsed = false;
     st.seasonStartPrestige = st.prestige;
+    st.seasonBuilds = 0;
     st.charge = 1;
     if (st.relics.indexOf('r_map') >= 0) {
       const ruins = Object.keys(st.board).filter(k => st.board[k].t === 'ruins' && !st.board[k].b);
@@ -2006,6 +2039,7 @@ window.CAH = window.CAH || {};
     st.goal = C.rollGoal(st, 0);
     st.seasonFirstUsed = false;
     st.seasonStartPrestige = st.prestige;
+    st.seasonBuilds = 0;
     st.charge = 1;
     C.evaluate(st);
     C.save();
@@ -2323,6 +2357,14 @@ window.CAH = window.CAH || {};
       const def = C.BUILD[hx.b.t];
       const img = R.asset(def.sprite);
       const sz = S * 2.12;
+      // 바닥 그림자
+      ctx.save();
+      ctx.globalAlpha = 0.2;
+      ctx.fillStyle = '#12100a';
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y + S * 0.30, S * 0.60, S * 0.22, 0, 0, 7);
+      ctx.fill();
+      ctx.restore();
       if (img) {
         ctx.drawImage(img, p.x - sz / 2, p.y - sz * 0.60, sz, sz);
       } else {
@@ -2335,8 +2377,9 @@ window.CAH = window.CAH || {};
         if (c && c.tier >= 1) {
           ctx.save();
           ctx.beginPath();
-          ctx.arc(p.x + S * 0.5, p.y - S * 0.42, Math.max(3, S * 0.14), 0, 7);
+          ctx.arc(p.x + S * 0.5, p.y - S * 0.42, Math.max(2.6, S * (c.tier >= 2 ? 0.13 : 0.1)), 0, 7);
           ctx.fillStyle = C.TIER_COLOR[c.tier];
+          if (c.tier >= 3) { ctx.shadowColor = C.TIER_COLOR[3]; ctx.shadowBlur = 6; }
           ctx.fill();
           ctx.strokeStyle = 'rgba(25,18,10,0.65)'; ctx.lineWidth = 1; ctx.stroke();
           ctx.restore();
@@ -2387,8 +2430,8 @@ window.CAH = window.CAH || {};
       ctx.lineWidth = Math.max(2.4, S * 0.12);
       ctx.stroke();
       ctx.strokeStyle = col;
-      ctx.globalAlpha = tier >= 3 ? 0.95 : 0.8;
-      ctx.lineWidth = Math.max(1.2, S * 0.06);
+      ctx.globalAlpha = tier >= 3 ? 0.95 : tier === 2 ? 0.82 : 0.6;
+      ctx.lineWidth = Math.max(1.2, S * (tier >= 2 ? 0.06 : 0.045));
       ctx.stroke();
       // 방향 표시
       ctx.globalAlpha = 0.95;
@@ -2610,11 +2653,13 @@ window.CAH = window.CAH || {};
       C.cancelSelection(); renderAll(); A.sfx('click');
     });
     $('#crisisChip').addEventListener('click', showCrisisInfo);
-    $('#btn-charge').addEventListener('click', () => {
+    const useCharge = () => {
       const r = C.useCharge();
       if (r.ok) { A.sfx('reward'); toast('별의 수정: 금화 +10, 자원 +4씩', 'good'); renderAll(); }
       else toast('이번 계절에는 이미 썼습니다', 'bad');
-    });
+    };
+    $('#btn-charge').addEventListener('click', useCharge);
+    $('#btn-charge-m').addEventListener('click', useCharge);
     const board = $('#board');
     board.addEventListener('pointerdown', onBoardTap);
     board.addEventListener('contextmenu', e => e.preventDefault());
@@ -2788,10 +2833,10 @@ window.CAH = window.CAH || {};
     const met = v >= st.goal.target;
     const pct = Math.min(100, Math.round(100 * v / st.goal.target));
     $('#goalMiniText').textContent = st.goal.text;
-    $('#goalMiniProg').textContent = Math.min(v, 999) + '/' + st.goal.target;
+    $('#goalMiniProg').textContent = Math.min(v, st.goal.target) + '/' + st.goal.target;
     $('#goalMiniBar').style.width = pct + '%';
     $('#goalMini').classList = 'goalMini' + (met ? ' met' : '');
-    $('#goalProg').textContent = Math.min(v, 999) + ' / ' + st.goal.target;
+    $('#goalProg').textContent = Math.min(v, st.goal.target) + ' / ' + st.goal.target;
     $('#goalText').textContent = st.goal.text;
     $('#goalBar').style.width = pct + '%';
 
@@ -2810,6 +2855,12 @@ window.CAH = window.CAH || {};
       im.addEventListener('click', () => openRelic(id));
       rl.appendChild(im);
     });
+    const mCharge = $('#btn-charge-m');
+    if (st.relics.indexOf('r_crystal') >= 0) {
+      mCharge.classList.remove('hidden');
+      mCharge.disabled = st.charge <= 0;
+      mCharge.textContent = st.charge > 0 ? '별의 수정' : '사용함';
+    } else mCharge.classList.add('hidden');
     const chargeBtn = $('#btn-charge');
     if (st.relics.indexOf('r_crystal') >= 0) {
       chargeBtn.classList.remove('hidden');
@@ -2974,12 +3025,16 @@ window.CAH = window.CAH || {};
     const r = C.selectHand(i);
     if (r.mode === 'poor') { A.sfx('error'); toast(r.reason, 'bad'); C.Render.shake(); return; }
     if (r.mode === 'noTarget') { A.sfx('error'); toast(r.reason, 'bad'); return; }
+    if (r.mode === 'noPlace') { A.sfx('error'); toast(r.reason, 'bad'); return; }
     if (r.mode === 'place') { A.sfx('select'); hint(r.count + '곳에 세울 수 있습니다 · 땅을 탭하세요'); }
     else if (r.mode === 'target') { A.sfx('select'); hint(r.kind === 'ruins' ? '개간할 폐허를 탭하세요' : '연결할 소비 건물을 탭하세요'); }
     else if (r.mode === 'applied') { A.sfx('reward'); toast(r.msg || '사용했습니다', 'good'); }
     else if (r.mode === 'blocked') { A.sfx('error'); toast('지금은 카드를 쓸 수 없습니다', 'bad'); return; }
     renderAll();
-    if (r.mode === 'applied') C.Render.burst('0,0', '#ffe08a');
+    if (r.mode === 'applied') {
+      C.Render.burst('0,0', '#ffe08a');
+      if (C.st.pendingVision) openDraftModal();
+    }
   }
 
   function onBoardTap(e) {
@@ -2995,7 +3050,10 @@ window.CAH = window.CAH || {};
     else if (r.ok) { afterPlace(r, key); }
     else if (r.mode === 'invalid') { A.sfx('error'); toast(r.reason, 'bad'); C.Render.shake(key); }
     else if (r.mode === 'info') { A.sfx('click'); openHexSheet(r.info); }
-    else if (r.mode === 'applied') { A.sfx('reward'); C.Render.burst(key, '#ffe08a'); toast('칙령을 내렸습니다', 'good'); renderAll(); }
+    else if (r.mode === 'applied') {
+      A.sfx('reward'); C.Render.burst(key, '#ffe08a'); toast('칙령을 내렸습니다', 'good'); renderAll();
+      if (C.st.pendingVision) openDraftModal();
+    }
     else if (r.mode === 'empty') {
       const t = C.TERRAIN[r.terrain];
       toast(t.name + ' · ' + t.note);

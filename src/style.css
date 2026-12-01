@@ -495,6 +495,12 @@ html, body {
 @media (max-width: 899px) {
   #btn-charge { display: none !important; }
 }
+.miCharge {
+  flex: 0 0 auto; border: 1px solid #7f9a63; background: rgba(120,180,220,.16);
+  color: #cfe8ff; font: inherit; font-size: 9.5px; font-weight: 800; padding: 3px 7px;
+  cursor: pointer; clip-path: polygon(3px 0, 100% 0, 100% calc(100% - 3px), calc(100% - 3px) 100%, 0 100%, 0 3px);
+}
+.miCharge:disabled { opacity: .4; }
 @media (min-width: 900px) {
   #btn-charge.hidden { display: none !important; }
 }

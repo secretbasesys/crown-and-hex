@@ -94,11 +94,13 @@
       C.cancelSelection(); renderAll(); A.sfx('click');
     });
     $('#crisisChip').addEventListener('click', showCrisisInfo);
-    $('#btn-charge').addEventListener('click', () => {
+    const useCharge = () => {
       const r = C.useCharge();
       if (r.ok) { A.sfx('reward'); toast('별의 수정: 금화 +10, 자원 +4씩', 'good'); renderAll(); }
       else toast('이번 계절에는 이미 썼습니다', 'bad');
-    });
+    };
+    $('#btn-charge').addEventListener('click', useCharge);
+    $('#btn-charge-m').addEventListener('click', useCharge);
     const board = $('#board');
     board.addEventListener('pointerdown', onBoardTap);
     board.addEventListener('contextmenu', e => e.preventDefault());
@@ -272,10 +274,10 @@
     const met = v >= st.goal.target;
     const pct = Math.min(100, Math.round(100 * v / st.goal.target));
     $('#goalMiniText').textContent = st.goal.text;
-    $('#goalMiniProg').textContent = Math.min(v, 999) + '/' + st.goal.target;
+    $('#goalMiniProg').textContent = Math.min(v, st.goal.target) + '/' + st.goal.target;
     $('#goalMiniBar').style.width = pct + '%';
     $('#goalMini').classList = 'goalMini' + (met ? ' met' : '');
-    $('#goalProg').textContent = Math.min(v, 999) + ' / ' + st.goal.target;
+    $('#goalProg').textContent = Math.min(v, st.goal.target) + ' / ' + st.goal.target;
     $('#goalText').textContent = st.goal.text;
     $('#goalBar').style.width = pct + '%';
 
@@ -294,6 +296,12 @@
       im.addEventListener('click', () => openRelic(id));
       rl.appendChild(im);
     });
+    const mCharge = $('#btn-charge-m');
+    if (st.relics.indexOf('r_crystal') >= 0) {
+      mCharge.classList.remove('hidden');
+      mCharge.disabled = st.charge <= 0;
+      mCharge.textContent = st.charge > 0 ? '별의 수정' : '사용함';
+    } else mCharge.classList.add('hidden');
     const chargeBtn = $('#btn-charge');
     if (st.relics.indexOf('r_crystal') >= 0) {
       chargeBtn.classList.remove('hidden');
@@ -458,12 +466,16 @@
     const r = C.selectHand(i);
     if (r.mode === 'poor') { A.sfx('error'); toast(r.reason, 'bad'); C.Render.shake(); return; }
     if (r.mode === 'noTarget') { A.sfx('error'); toast(r.reason, 'bad'); return; }
+    if (r.mode === 'noPlace') { A.sfx('error'); toast(r.reason, 'bad'); return; }
     if (r.mode === 'place') { A.sfx('select'); hint(r.count + '곳에 세울 수 있습니다 · 땅을 탭하세요'); }
     else if (r.mode === 'target') { A.sfx('select'); hint(r.kind === 'ruins' ? '개간할 폐허를 탭하세요' : '연결할 소비 건물을 탭하세요'); }
     else if (r.mode === 'applied') { A.sfx('reward'); toast(r.msg || '사용했습니다', 'good'); }
     else if (r.mode === 'blocked') { A.sfx('error'); toast('지금은 카드를 쓸 수 없습니다', 'bad'); return; }
     renderAll();
-    if (r.mode === 'applied') C.Render.burst('0,0', '#ffe08a');
+    if (r.mode === 'applied') {
+      C.Render.burst('0,0', '#ffe08a');
+      if (C.st.pendingVision) openDraftModal();
+    }
   }
 
   function onBoardTap(e) {
@@ -479,7 +491,10 @@
     else if (r.ok) { afterPlace(r, key); }
     else if (r.mode === 'invalid') { A.sfx('error'); toast(r.reason, 'bad'); C.Render.shake(key); }
     else if (r.mode === 'info') { A.sfx('click'); openHexSheet(r.info); }
-    else if (r.mode === 'applied') { A.sfx('reward'); C.Render.burst(key, '#ffe08a'); toast('칙령을 내렸습니다', 'good'); renderAll(); }
+    else if (r.mode === 'applied') {
+      A.sfx('reward'); C.Render.burst(key, '#ffe08a'); toast('칙령을 내렸습니다', 'good'); renderAll();
+      if (C.st.pendingVision) openDraftModal();
+    }
     else if (r.mode === 'empty') {
       const t = C.TERRAIN[r.terrain];
       toast(t.name + ' · ' + t.note);

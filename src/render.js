@@ -156,6 +156,14 @@
       const def = C.BUILD[hx.b.t];
       const img = R.asset(def.sprite);
       const sz = S * 2.12;
+      // 바닥 그림자
+      ctx.save();
+      ctx.globalAlpha = 0.2;
+      ctx.fillStyle = '#12100a';
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y + S * 0.30, S * 0.60, S * 0.22, 0, 0, 7);
+      ctx.fill();
+      ctx.restore();
       if (img) {
         ctx.drawImage(img, p.x - sz / 2, p.y - sz * 0.60, sz, sz);
       } else {
@@ -168,8 +176,9 @@
         if (c && c.tier >= 1) {
           ctx.save();
           ctx.beginPath();
-          ctx.arc(p.x + S * 0.5, p.y - S * 0.42, Math.max(3, S * 0.14), 0, 7);
+          ctx.arc(p.x + S * 0.5, p.y - S * 0.42, Math.max(2.6, S * (c.tier >= 2 ? 0.13 : 0.1)), 0, 7);
           ctx.fillStyle = C.TIER_COLOR[c.tier];
+          if (c.tier >= 3) { ctx.shadowColor = C.TIER_COLOR[3]; ctx.shadowBlur = 6; }
           ctx.fill();
           ctx.strokeStyle = 'rgba(25,18,10,0.65)'; ctx.lineWidth = 1; ctx.stroke();
           ctx.restore();
@@ -220,8 +229,8 @@
       ctx.lineWidth = Math.max(2.4, S * 0.12);
       ctx.stroke();
       ctx.strokeStyle = col;
-      ctx.globalAlpha = tier >= 3 ? 0.95 : 0.8;
-      ctx.lineWidth = Math.max(1.2, S * 0.06);
+      ctx.globalAlpha = tier >= 3 ? 0.95 : tier === 2 ? 0.82 : 0.6;
+      ctx.lineWidth = Math.max(1.2, S * (tier >= 2 ? 0.06 : 0.045));
       ctx.stroke();
       // 방향 표시
       ctx.globalAlpha = 0.95;

@@ -21,7 +21,8 @@ with sync_playwright() as p:
     page.on('pageerror', lambda e: errs.append('PAGE:' + str(e)))
     page.on('console', lambda m: errs.append('CONS:' + m.text) if m.type == 'error' else None)
     page.goto(URL, wait_until='load')
-    page.wait_for_timeout(600)
+    page.wait_for_timeout(400)
+    page.evaluate('CAH.meta.tutorialDone = true; CAH.saveMeta();')
     page.click('#btn-new'); page.wait_for_timeout(250)
     page.click('#modalRoot .sheetBtns .btn.primary'); page.wait_for_timeout(600)
 

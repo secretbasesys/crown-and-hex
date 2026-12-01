@@ -52,7 +52,7 @@
         iron: Math.max(0, L.start.iron - Math.floor(ascD.start / 4)),
         grain: L.start.grain
       },
-      prestige: 0, seasonStartPrestige: 0,
+      prestige: 0, seasonStartPrestige: 0, seasonBuilds: 0,
       board: C.genBoard(seed),
       hand: [], deck: [], discard: [],
       relics: [L.relic],
@@ -95,10 +95,12 @@
     const eco = st.eco || C.evaluate(st);
     switch (goal.kind) {
       case 'prestige': return st.prestige;
+      case 'prestigeGain': return Math.max(0, st.prestige - (st.seasonStartPrestige || 0));
       case 'buildings': return eco.buildings;
       case 'tier2': return eco.consumers.filter(c => c.tier >= 2).length;
       case 'gold': return st.res.gold;
-      case 'links': return eco.links.length > 0 ? eco.consumers.filter(c => c.links > 0).length : 0;
+      case 'seasonBuilds': return st.seasonBuilds || 0;
+      case 'links': return eco.consumers.filter(c => c.links > 0).length;
       default: return 0;
     }
   };
@@ -206,15 +208,35 @@
     if (!card) return { mode: 'blocked' };
     st.preview = null;
     if (card.type === 'building') {
-      const cost = C.costOf(st, card.build, { t: 'meadow' });
-      const afford = C.canAfford(st, cost);
       st.sel = { i: i };
       st.target = null;
-      if (!afford) {
-        const cost0 = C.costOf(st, card.build, null);
-        return { mode: 'poor', reason: C.poorText(st, cost0) };
+      const def = C.BUILD[card.build];
+      let openTerrain = 0;
+      Object.keys(st.board).forEach(k => {
+        const hx = st.board[k];
+        if (hx.b) return;
+        if (def.terrain && def.terrain.indexOf(hx.t) < 0) return;
+        openTerrain++;
+      });
+      const places = Object.keys(C.placeableSet()).length;
+      if (!openTerrain) {
+        st.sel = null;
+        const names = def.terrain ? def.terrain.map(t => C.TERRAIN[t].name).join('·') : '지을 수 있는';
+        return { mode: 'noPlace', reason: names + ' 땅이 없습니다' };
       }
-      return { mode: 'place', count: Object.keys(C.placeableSet()).length };
+      if (!places) {
+        let cheapest = null;
+        Object.keys(st.board).forEach(k => {
+          const hx = st.board[k];
+          if (hx.b) return;
+          if (def.terrain && def.terrain.indexOf(hx.t) < 0) return;
+          const c = C.costOf(st, card.build, hx);
+          const w = (c.gold || 0) + (c.wood || 0) * 2 + (c.iron || 0) * 2;
+          if (!cheapest || w < cheapest.w) cheapest = { w: w, c: c };
+        });
+        return { mode: 'poor', reason: C.poorText(st, cheapest ? cheapest.c : def.cost) };
+      }
+      return { mode: 'place', count: places };
     }
     // 칙령
     if (card.cost && !C.canAfford(st, card.cost)) return { mode: 'poor', reason: C.poorText(st, card.cost) };
@@ -312,6 +334,7 @@
     st.discard.push(cardId);
     if (st.relics.indexOf('r_banner') >= 0) st.seasonFirstUsed = true;
     st.stats.built++;
+    st.seasonBuilds = (st.seasonBuilds || 0) + 1;
     st.stats.turnBuilds = (st.stats.turnBuilds || 0) + 1;
     st.stats.maxTurnBuilds = Math.max(st.stats.maxTurnBuilds, st.stats.turnBuilds);
     st.sel = null; st.preview = null;
@@ -544,6 +567,7 @@
     st.goal = C.rollGoal(st, nextSeason);
     st.seasonFirstUsed = false;
     st.seasonStartPrestige = st.prestige;
+    st.seasonBuilds = 0;
     st.charge = 1;
     if (st.relics.indexOf('r_map') >= 0) {
       const ruins = Object.keys(st.board).filter(k => st.board[k].t === 'ruins' && !st.board[k].b);
@@ -722,6 +746,7 @@
     st.goal = C.rollGoal(st, 0);
     st.seasonFirstUsed = false;
     st.seasonStartPrestige = st.prestige;
+    st.seasonBuilds = 0;
     st.charge = 1;
     C.evaluate(st);
     C.save();

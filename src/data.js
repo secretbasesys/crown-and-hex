@@ -6,7 +6,7 @@ window.CAH = window.CAH || {};
 (function (C) {
   'use strict';
 
-  C.VERSION = '1.1.0';
+  C.VERSION = '1.2.0';
   C.RADIUS = 3;
 
   C.TERRAIN = {
@@ -38,7 +38,7 @@ window.CAH = window.CAH || {};
       cost: { gold: 6, wood: 2 }
     },
     lumber: {
-      name: '벌목장', sprite: 'b_lumber', kind: 'producer', res: 'wood', base: 2,
+      name: '벌목장', sprite: 'b_lumber', kind: 'producer', res: 'wood', base: 3,
       terrain: ['forest'], terrainBonus: { forest: 1 },
       desc: '목재를 캡니다. 숲에서 +1.',
       cost: { gold: 6 }
@@ -193,28 +193,28 @@ window.CAH = window.CAH || {};
     pioneer: {
       name: '개척왕 아르덴', short: '개척왕', portrait: 'l_pioneer', relic: 'r_banner',
       start: { gold: 30, wood: 8, iron: 4, grain: 6 },
-      perks: { farmCost: 1 },
+      perks: { farmCost: 1, buildCost: { windmill: { gold: 1 } } },
       desc: '새 땅을 밟는 젊은 왕. 농장 값이 1 싸고 목재를 넉넉히 들고 시작합니다.',
       deck: ['c_farm', 'd_reclaim']
     },
     merchant: {
       name: '상인길드장 미라', short: '길드장', portrait: 'l_merchant', relic: 'r_seal',
       start: { gold: 42, wood: 10, iron: 4, grain: 6 },
-      perks: { buildMult: { market: 1.5, village: 1.5 }, gold: 3 },
+      perks: { buildMult: { market: 1.5, village: 1.5 }, gold: 3, buildCost: { market: { gold: 2 }, village: { gold: 1 }, trade: { wood: 1 } } },
       desc: '금화 45로 시작하고 마을·시장 산출이 50% 늘어납니다. 교역로가 처음부터 열려 있습니다.',
       deck: ['c_market', 'd_route']
     },
     smith: {
       name: '대장장이 그로운', short: '대장장이', portrait: 'l_smith', relic: 'r_anvil',
       start: { gold: 28, wood: 9, iron: 10, grain: 6 },
-      perks: { producerFlatBuild: { mine: 1 }, buildMult: { forge: 1.5 }, iron: 2 },
+      perks: { producerFlatBuild: { mine: 1 }, buildMult: { forge: 1.5 }, iron: 2, buildCost: { forge: { gold: 2, iron: 1 }, mine: { gold: 1 }, watch: { iron: 1 } } },
       desc: '철재 10을 들고 시작합니다. 광산 +1, 대장간 산출 50%.',
       deck: ['c_forge', 'd_artisan']
     },
     mage: {
       name: '왕실마도사 셀린', short: '마도사', portrait: 'l_mage', relic: 'r_crystal',
       start: { gold: 32, wood: 9, iron: 7, grain: 6 },
-      perks: { buildMult: { mage: 2, observatory: 1.5 } },
+      perks: { buildMult: { mage: 2, observatory: 1.5 }, buildCost: { mage: { gold: 3 }, observatory: { gold: 3 }, chapel: { gold: 1 } } },
       desc: '마탑 산출이 두 배입니다. 별의 수정으로 계절마다 자원을 보충합니다.',
       deck: ['c_mage', 'd_vision']
     }
@@ -237,7 +237,7 @@ window.CAH = window.CAH || {};
     { kind: 'prestigeGain', text: '이번 계절 명성 +%n', base: 7, step: 5 },
     { kind: 'buildings', text: '건물 %n채 세우기', base: 4, step: 3 },
     { kind: 'tier2', text: '번영 이상 %n곳', base: 1, step: 1 },
-    { kind: 'gold', text: '금화 %n 보유', base: 22, step: 7 },
+    { kind: 'seasonBuilds', text: '이번 계절 건물 %n채', base: 2, step: 1 },
     { kind: 'links', text: '공급망 %n개 잇기', base: 3, step: 2 }
   ];
 
