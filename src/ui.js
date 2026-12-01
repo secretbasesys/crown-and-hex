@@ -39,7 +39,9 @@
     d_audit: 'i_gold', d_smuggle: 'k_supply', d_route: 'k_route', d_patent: 'k_patent',
     d_reclaim: 'k_reclaim', d_settlers: 'b_village', d_festival: 'k_festival', d_artisan: 'b_forge',
     d_muster: 'b_watch', d_vision: 'k_fate', d_reliquary: 'k_relic', d_junk: 'k_junk',
-    d_demolish: 'k_demolish'
+    d_demolish: 'k_demolish', d_irrigation: 'b_aqueduct', d_charter: 'i_crest', d_scholars: 'b_library',
+    d_harbor: 'b_shipyard', d_levee: 'k_route', d_militia: 'b_watch', d_pilgrimage: 'k_festival',
+    d_windfall: 'i_gold', d_bridge: 'k_route', d_census: 'k_supply'
   };
   const DECREE_SUB = {
     d_harvest: '식량 +10', d_timber: '목재 +8', d_prospect: '철재 +6', d_subsidy: '금화 +14',
@@ -47,13 +49,17 @@
     d_audit: '금화8 · 명성3', d_smuggle: '자원+4 · 명성-3', d_route: '두 칸 연결', d_patent: '티어 +1',
     d_reclaim: '폐허 → 초원', d_settlers: '마을 2장', d_festival: '명성 +8', d_artisan: '대장간 + 철재2',
     d_muster: '망루 + 금화4', d_vision: '즉시 드래프트', d_reliquary: '유물 1개', d_junk: '효과 없음',
-    d_demolish: '건물 철거'
+    d_demolish: '건물 철거', d_irrigation: '수로 + 목재3', d_charter: '길드회관 · 금화4',
+    d_scholars: '도서관 · 명성3', d_harbor: '조선소 · 금화5', d_levee: '이번 계절 위기 -2',
+    d_militia: '방어 +2', d_pilgrimage: '명성 +9', d_windfall: '금화+18 · 명성-2',
+    d_bridge: '강 → 초원', d_census: '카드 2장'
   };
   const SHORT_OUT = {
     village: '식량 → 금화2·명성1', chapel: '식량 → 명성2', market: '목재 → 금화3',
     forge: '철재 → 금화2·명성1', keep: '철재 → 명성2·방어', mage: '목재 → 명성2',
     granary: '식량 → 금화1·유지-1', trade: '목재 → 금화2·교역', watch: '철재 → 명성1·방어',
-    observatory: '철재 → 명성3'
+    observatory: '철재 → 명성3', aqueduct: '철재 → 금화2·관개', shipyard: '목재 → 금화4',
+    library: '목재 → 명성2·선택+1', guild: '철재 → 금화2·명성1'
   };
 
   let toastN = 0;
@@ -138,7 +144,7 @@
     const mode = opts.mode || 'campaign';
     const daily = mode === 'daily';
     const todaySeed = C.hashSeed('daily-' + C.todayKey());
-    const dailyLeader = ['pioneer', 'merchant', 'smith', 'mage'][todaySeed % 4];
+    const dailyLeader = ['pioneer', 'merchant', 'smith', 'mage', 'river'][todaySeed % 5];
     let sel = daily ? dailyLeader : (C.meta.lastLeader || 'pioneer');
     let asc = Math.max(0, Math.min(5, C.meta.lastAsc || 0));
 

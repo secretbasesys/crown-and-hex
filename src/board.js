@@ -165,6 +165,16 @@
     return (st.res.gold >= (cost.gold || 0)) && (st.res.wood >= (cost.wood || 0)) && (st.res.iron >= (cost.iron || 0));
   };
 
+  /* 강 타일이거나 강과 맞닿은 땅 */
+  C.nearRiver = function (st, hex) {
+    if (!hex) return false;
+    if (hex.t === 'river') return true;
+    return C.HEX.neighbors(hex.q, hex.r).some(n => {
+      const nb = st.board[C.HEX.key(n.q, n.r)];
+      return nb && nb.t === 'river';
+    });
+  };
+
   C.canPlace = function (st, type, hex) {
     if (!hex) return { ok: false, reason: '땅을 찾을 수 없습니다' };
     if (hex.b) return { ok: false, reason: '이미 건물이 있습니다' };
@@ -176,6 +186,9 @@
     if (def.terrain && def.terrain.indexOf(hex.t) < 0) {
       const names = def.terrain.map(t => C.TERRAIN[t].name).join('·');
       return { ok: false, reason: names + '에만 세울 수 있습니다' };
+    }
+    if (def.needsRiver && !C.nearRiver(st, hex)) {
+      return { ok: false, reason: '강가에만 세울 수 있습니다' };
     }
     const cost = C.costOf(st, type, hex);
     if (!C.canAfford(st, cost)) {
@@ -199,6 +212,8 @@
     const keys = Object.keys(st.board);
     const producers = [], consumers = [];
     let buildings = 0, granaries = 0, chapels = 0, tradePost = false, defense = 0, forests = 0;
+    let guildCount = 0, shops = 0;
+    const aqueducts = [];
 
     keys.forEach(k => {
       const hx = st.board[k];
@@ -209,6 +224,9 @@
       if (t === 'granary') granaries++;
       if (t === 'chapel') chapels++;
       if (t === 'trade') tradePost = true;
+      if (t === 'aqueduct') aqueducts.push(k);
+      if (t === 'guild') guildCount++;
+      if (t === 'village' || t === 'market') shops++;
       if (hx.t === 'forest') forests++;
       defense += (C.BUILD[t].defense || 0);
     });
@@ -234,7 +252,7 @@
             const nb = st.board[C.HEX.key(n.q, n.r)];
             return nb && nb.t === 'river';
           });
-          if (nearRiver) amt += def.riverAdj;
+          if (nearRiver) amt += def.riverAdj + (leader.perks.riverFarm || 0);
         }
         if (hasR('r_compass')) amt += 1;
         if (leader.perks.producerFlatBuild && leader.perks.producerFlatBuild[t]) amt += leader.perks.producerFlatBuild[t];
@@ -247,9 +265,17 @@
     });
 
     const links = [];
+    if (aqueducts.length) {
+      producers.forEach(p => {
+        if (p.t !== 'farm') return;
+        const pk = C.HEX.parse(p.key);
+        if (aqueducts.some(a => C.HEX.dist(C.HEX.parse(a), pk) <= 2)) p.amount += 1;
+      });
+    }
     consumers.forEach(c => {
       const hx = st.board[c.key];
-      const reach = (link2 || hx.b.route) ? 2 : 1;
+      const cdef = C.BUILD[c.t];
+      const reach = (link2 || hx.b.route || (cdef && cdef.reach2)) ? 2 : 1;
       const linked = producers.filter(p => p.res === c.need && C.HEX.dist(C.HEX.parse(p.key), C.HEX.parse(c.key)) <= reach);
       linked.forEach(p => links.push({ a: p.key, b: c.key, res: c.need }));
       let count = linked.length + (hasR('r_feather') ? 1 : 0) + (hx.b.royal || 0);
@@ -267,6 +293,7 @@
     if (crisis && crisis.id === 'plague') plague = Math.min(0.85, Math.max(0, 0.25 + 0.1 * cs - 0.1 * chapels - 0.12 * relief));
     const flat = hasR('r_lantern') ? 2 : 0;
     inc.gold += flat + (leader.perks.gold || 0) + ((st.bonus && st.bonus.gold) || 0);
+    if (guildCount) inc.gold += guildCount * shops;
     if (hasR('r_crown')) prestige += 1;
 
     consumers.forEach(c => {

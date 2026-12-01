@@ -449,6 +449,7 @@ html, body {
 
 /* 지도자 선택 */
 .leaderGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.leaderCard:last-child:nth-child(odd) { grid-column: span 2; }
 .leaderCard {
   display: flex; gap: 8px; align-items: flex-start; text-align: left;
   background: linear-gradient(180deg, #fff8e6, #e9d8b4); border: 2px solid #8a7448;
@@ -739,7 +740,7 @@ window.CAH = window.CAH || {};
 (function (C) {
   'use strict';
 
-  C.VERSION = '1.6.0';
+  C.VERSION = '1.7.0';
   C.RADIUS = 3;
 
   C.TERRAIN = {
@@ -847,8 +848,51 @@ window.CAH = window.CAH || {};
       out: { prestige: 3 },
       desc: '철재 공급로에 붙으면 명성 3을 냅니다.',
       cost: { gold: 14, wood: 5, iron: 5 }
+    },
+    aqueduct: {
+      name: '수로', sprite: 'b_aqueduct', kind: 'consumer', need: 'iron',
+      out: { gold: 2 }, terrain: ['meadow', 'ruins'], unique: true,
+      desc: '철재 공급로에 붙으면 금화 2. 두 칸 안의 농장마다 식량 +1.',
+      cost: { gold: 9, wood: 2, iron: 3 }
+    },
+    shipyard: {
+      name: '조선소', sprite: 'b_shipyard', kind: 'consumer', need: 'wood',
+      out: { gold: 4 }, terrain: ['meadow', 'river'], needsRiver: true, reach2: true,
+      desc: '강가에만 서는 조선소. 두 칸 안의 목재 공급로에 붙으면 금화 4를 냅니다.',
+      cost: { gold: 10, wood: 4 }
+    },
+    library: {
+      name: '도서관', sprite: 'b_library', kind: 'consumer', need: 'wood',
+      out: { prestige: 2 }, unique: true,
+      desc: '목재 공급로에 붙으면 명성 2. 보상 선택지가 한 장 늘어납니다.',
+      cost: { gold: 12, wood: 4, iron: 2 }
+    },
+    guild: {
+      name: '길드회관', sprite: 'b_guild', kind: 'consumer', need: 'iron',
+      out: { gold: 2, prestige: 1 }, unique: true,
+      desc: '철재 공급로에 붙으면 금화 2·명성 1. 마을·시장 하나마다 금화 +1.',
+      cost: { gold: 13, wood: 3, iron: 4 }
     }
   };
+
+  /* 건물 계열 태그 (상업·농업·신앙·군사·마도) */
+  C.TAGS = {
+    commerce: { name: '상업', color: '#e0b25a' },
+    agri: { name: '농업', color: '#9fd07a' },
+    faith: { name: '신앙', color: '#c8b6f0' },
+    military: { name: '군사', color: '#e08a7a' },
+    arcane: { name: '마도', color: '#7fc6e8' }
+  };
+  const TAG_MAP = {
+    farm: ['agri'], windmill: ['agri'], granary: ['agri'], aqueduct: ['agri'],
+    lumber: ['commerce'], village: ['commerce', 'faith'], market: ['commerce'],
+    trade: ['commerce'], shipyard: ['commerce'], guild: ['commerce'],
+    chapel: ['faith'], observatory: ['arcane', 'faith'], library: ['arcane', 'faith'],
+    mine: ['military'], quarry: ['military'], forge: ['military'], keep: ['military'], watch: ['military'],
+    mage: ['arcane']
+  };
+  Object.keys(TAG_MAP).forEach(k => { if (C.BUILD[k]) C.BUILD[k].tags = TAG_MAP[k]; });
+  Object.keys(C.BUILD).forEach(k => { if (!C.BUILD[k].tags) C.BUILD[k].tags = []; });
 
   /* 카드 */
   C.CARD = {};
@@ -869,6 +913,10 @@ window.CAH = window.CAH || {};
   B('c_watch', 'watch');
   B('c_observatory', 'observatory', 'epic');
   B('c_capital', 'capital', 'epic');
+  B('c_aqueduct', 'aqueduct');
+  B('c_shipyard', 'shipyard');
+  B('c_library', 'library', 'rare');
+  B('c_guild', 'guild', 'rare');
 
   const D = (id, name, text, rarity, target) => {
     C.CARD[id] = { id: id, type: 'decree', name: name, text: text, rarity: rarity || 'common', target: target || null };
@@ -893,6 +941,24 @@ window.CAH = window.CAH || {};
   D('d_bounty', '현상금 사냥', '금화 +6, 명성 +3을 얻습니다.', 'rare');
   D('d_demolish', '철거', '건물 하나를 헐고 비용의 절반을 돌려받습니다.', 'common', 'building');
   D('d_junk', '부패한 장부', '아무 효과도 없습니다. 손에 들고 턴을 마치면 금화 1을 잃습니다.');
+  D('d_irrigation', '수로 공사', '손패에 수로 카드 1장을 더하고 목재 +3을 얻습니다.', 'common', null);
+  D('d_charter', '길드 인가', '손패에 길드회관 카드 1장을 더하고 금화 +4를 얻습니다.', 'rare');
+  D('d_scholars', '학자 초빙', '손패에 도서관 카드 1장을 더하고 명성 +3을 얻습니다.', 'rare');
+  D('d_harbor', '항구 허가', '손패에 조선소 카드 1장을 더하고 금화 +5를 얻습니다.', 'rare');
+  D('d_levee', '제방 공사', '이번 계절 위기 강도를 2 낮춥니다.', 'rare');
+  D('d_militia', '민병 소집', '방어 +2를 얻습니다. (이번 판 내내)');
+  D('d_pilgrimage', '순례', '명성 +9를 얻습니다. (금화 7 필요)', 'rare');
+  D('d_windfall', '횡재', '금화 +18을 얻지만 명성 -2.');
+  D('d_bridge', '다리 놓기', '강 하나를 초원으로 바꿉니다.', 'common', 'river');
+  D('d_census', '호구 조사', '카드를 2장 뽑습니다.');
+  C.CARD.d_pilgrimage.cost = { gold: 7 };
+  C.CARD.d_levee.cost = { gold: 8 };
+  C.CARD.d_militia.cost = { gold: 6 };
+  C.CARD.d_irrigation.cost = { gold: 4 };
+  C.CARD.d_charter.cost = { gold: 6 };
+  C.CARD.d_scholars.cost = { gold: 6 };
+  C.CARD.d_harbor.cost = { gold: 5 };
+  C.CARD.d_bridge.cost = { gold: 3, wood: 3 };
   C.CARD.d_festival.cost = { gold: 6 };
 
   C.CARD_LIST = Object.keys(C.CARD);
@@ -1052,30 +1118,40 @@ window.CAH = window.CAH || {};
     pioneer: {
       name: '개척왕 아르덴', short: '개척왕', portrait: 'l_pioneer', relic: 'r_banner',
       start: { gold: 30, wood: 8, iron: 4, grain: 6 },
-      perks: { farmCost: 1, buildCost: { windmill: { gold: 1 } } },
+      perks: { farmCost: 1, buildCost: { windmill: { gold: -1 } } },
       desc: '새 땅을 밟는 젊은 왕. 농장 값이 1 싸고 목재를 넉넉히 들고 시작합니다.',
       deck: ['c_farm', 'd_reclaim']
     },
     merchant: {
       name: '상인길드장 미라', short: '길드장', portrait: 'l_merchant', relic: 'r_seal',
-      start: { gold: 42, wood: 10, iron: 4, grain: 6 },
-      perks: { buildMult: { market: 1.5, village: 1.5 }, gold: 3, buildCost: { market: { gold: 2 }, village: { gold: 1 }, trade: { wood: 1 } } },
-      desc: '금화 45로 시작하고 마을·시장 산출이 50% 늘어납니다. 교역로가 처음부터 열려 있습니다.',
+      start: { gold: 46, wood: 10, iron: 4, grain: 6 },
+      perks: { buildMult: { market: 1.6, village: 1.6 }, gold: 5, buildCost: { market: { gold: -2 }, village: { gold: -1 }, trade: { wood: -1 } } },
+      desc: '금화 46과 매 턴 금화 +5. 마을·시장 산출이 60% 늘어납니다. 교역로가 처음부터 열려 있습니다.',
       deck: ['c_market', 'd_route']
     },
     smith: {
       name: '대장장이 그로운', short: '대장장이', portrait: 'l_smith', relic: 'r_anvil',
       start: { gold: 28, wood: 9, iron: 10, grain: 6 },
-      perks: { producerFlatBuild: { mine: 1 }, buildMult: { forge: 1.5 }, iron: 2, buildCost: { forge: { gold: 2, iron: 1 }, mine: { gold: 1 }, watch: { iron: 1 } } },
-      desc: '철재 10을 들고 시작합니다. 광산 +1, 대장간 산출 50%.',
+      perks: { producerFlatBuild: { mine: 2 }, buildMult: { forge: 1.6 }, iron: 3, buildCost: { forge: { gold: -2, iron: -1 }, mine: { gold: -1 }, watch: { iron: -1 } } },
+      desc: '철재 10과 매 턴 철재 +3. 광산 +2, 대장간 산출 60%.',
       deck: ['c_forge', 'd_artisan']
     },
     mage: {
       name: '왕실마도사 셀린', short: '마도사', portrait: 'l_mage', relic: 'r_crystal',
-      start: { gold: 32, wood: 9, iron: 7, grain: 6 },
-      perks: { buildMult: { mage: 2, observatory: 1.5 }, buildCost: { mage: { gold: 3 }, observatory: { gold: 3 }, chapel: { gold: 1 } } },
-      desc: '마탑 산출이 두 배입니다. 별의 수정으로 계절마다 자원을 보충합니다.',
+      start: { gold: 34, wood: 9, iron: 7, grain: 6 },
+      perks: { buildMult: { mage: 2.2, observatory: 1.6 }, buildCost: { mage: { gold: -3 }, observatory: { gold: -3 }, chapel: { gold: -1 } } },
+      desc: '마탑 산출이 2.2배, 천문대 1.6배. 별의 수정으로 계절마다 자원을 보충합니다.',
       deck: ['c_mage', 'd_vision']
+    },
+    river: {
+      name: '뱃사공 왕 로웬', short: '강의 왕', portrait: 'l_river', relic: 'r_compass',
+      start: { gold: 36, wood: 14, iron: 5, grain: 8 },
+      perks: {
+        buildMult: { shipyard: 2, trade: 1.4 }, gold: 3, riverFarm: 1,
+        buildCost: { shipyard: { gold: -4 }, aqueduct: { gold: -2 }, market: { wood: -1 } }
+      },
+      desc: '조선소 산출 두 배, 강가 농장 +1. 목재 14를 들고 시작합니다.',
+      deck: ['c_shipyard', 'd_harbor']
     }
   };
 
@@ -1327,6 +1403,16 @@ window.CAH = window.CAH || {};
     return (st.res.gold >= (cost.gold || 0)) && (st.res.wood >= (cost.wood || 0)) && (st.res.iron >= (cost.iron || 0));
   };
 
+  /* 강 타일이거나 강과 맞닿은 땅 */
+  C.nearRiver = function (st, hex) {
+    if (!hex) return false;
+    if (hex.t === 'river') return true;
+    return C.HEX.neighbors(hex.q, hex.r).some(n => {
+      const nb = st.board[C.HEX.key(n.q, n.r)];
+      return nb && nb.t === 'river';
+    });
+  };
+
   C.canPlace = function (st, type, hex) {
     if (!hex) return { ok: false, reason: '땅을 찾을 수 없습니다' };
     if (hex.b) return { ok: false, reason: '이미 건물이 있습니다' };
@@ -1338,6 +1424,9 @@ window.CAH = window.CAH || {};
     if (def.terrain && def.terrain.indexOf(hex.t) < 0) {
       const names = def.terrain.map(t => C.TERRAIN[t].name).join('·');
       return { ok: false, reason: names + '에만 세울 수 있습니다' };
+    }
+    if (def.needsRiver && !C.nearRiver(st, hex)) {
+      return { ok: false, reason: '강가에만 세울 수 있습니다' };
     }
     const cost = C.costOf(st, type, hex);
     if (!C.canAfford(st, cost)) {
@@ -1361,6 +1450,8 @@ window.CAH = window.CAH || {};
     const keys = Object.keys(st.board);
     const producers = [], consumers = [];
     let buildings = 0, granaries = 0, chapels = 0, tradePost = false, defense = 0, forests = 0;
+    let guildCount = 0, shops = 0;
+    const aqueducts = [];
 
     keys.forEach(k => {
       const hx = st.board[k];
@@ -1371,6 +1462,9 @@ window.CAH = window.CAH || {};
       if (t === 'granary') granaries++;
       if (t === 'chapel') chapels++;
       if (t === 'trade') tradePost = true;
+      if (t === 'aqueduct') aqueducts.push(k);
+      if (t === 'guild') guildCount++;
+      if (t === 'village' || t === 'market') shops++;
       if (hx.t === 'forest') forests++;
       defense += (C.BUILD[t].defense || 0);
     });
@@ -1396,7 +1490,7 @@ window.CAH = window.CAH || {};
             const nb = st.board[C.HEX.key(n.q, n.r)];
             return nb && nb.t === 'river';
           });
-          if (nearRiver) amt += def.riverAdj;
+          if (nearRiver) amt += def.riverAdj + (leader.perks.riverFarm || 0);
         }
         if (hasR('r_compass')) amt += 1;
         if (leader.perks.producerFlatBuild && leader.perks.producerFlatBuild[t]) amt += leader.perks.producerFlatBuild[t];
@@ -1409,9 +1503,17 @@ window.CAH = window.CAH || {};
     });
 
     const links = [];
+    if (aqueducts.length) {
+      producers.forEach(p => {
+        if (p.t !== 'farm') return;
+        const pk = C.HEX.parse(p.key);
+        if (aqueducts.some(a => C.HEX.dist(C.HEX.parse(a), pk) <= 2)) p.amount += 1;
+      });
+    }
     consumers.forEach(c => {
       const hx = st.board[c.key];
-      const reach = (link2 || hx.b.route) ? 2 : 1;
+      const cdef = C.BUILD[c.t];
+      const reach = (link2 || hx.b.route || (cdef && cdef.reach2)) ? 2 : 1;
       const linked = producers.filter(p => p.res === c.need && C.HEX.dist(C.HEX.parse(p.key), C.HEX.parse(c.key)) <= reach);
       linked.forEach(p => links.push({ a: p.key, b: c.key, res: c.need }));
       let count = linked.length + (hasR('r_feather') ? 1 : 0) + (hx.b.royal || 0);
@@ -1429,6 +1531,7 @@ window.CAH = window.CAH || {};
     if (crisis && crisis.id === 'plague') plague = Math.min(0.85, Math.max(0, 0.25 + 0.1 * cs - 0.1 * chapels - 0.12 * relief));
     const flat = hasR('r_lantern') ? 2 : 0;
     inc.gold += flat + (leader.perks.gold || 0) + ((st.bonus && st.bonus.gold) || 0);
+    if (guildCount) inc.gold += guildCount * shops;
     if (hasR('r_crown')) prestige += 1;
 
     consumers.forEach(c => {
@@ -1521,7 +1624,7 @@ window.CAH = window.CAH || {};
     const seed = C.hashSeed(seedText);
     const asc = Math.max(0, Math.min(5, opts.asc || 0));
     const ascD = C.ASC[asc];
-    const leaderId = opts.leader || (mode === 'daily' ? ['pioneer', 'merchant', 'smith', 'mage'][seed % 4] : 'pioneer');
+    const leaderId = opts.leader || (mode === 'daily' ? ['pioneer', 'merchant', 'smith', 'mage', 'river'][seed % 5] : 'pioneer');
     const L = C.LEADER[leaderId];
 
     const st = {
@@ -1768,6 +1871,8 @@ window.CAH = window.CAH || {};
         if (hx.b && C.BUILD[hx.b.t].kind === 'consumer') out[k] = true;
       } else if (card.target === 'ruins') {
         if (hx.t === 'ruins' && !hx.b) out[k] = true;
+      } else if (card.target === 'river') {
+        if (hx.t === 'river' && !hx.b) out[k] = true;
       } else if (card.target === 'building') {
         if (hx.b && hx.b.t !== 'capital') out[k] = true;
       }
@@ -1795,6 +1900,7 @@ window.CAH = window.CAH || {};
         const hx = st.board[k];
         if (hx.b) return;
         if (def.terrain && def.terrain.indexOf(hx.t) < 0) return;
+        if (def.needsRiver && !C.nearRiver(st, hx)) return;
         openTerrain++;
       });
       const places = Object.keys(C.placeableSet()).length;
@@ -1824,7 +1930,7 @@ window.CAH = window.CAH || {};
       const set = C.targetSet();
       if (!Object.keys(set).length) {
         st.target = null;
-        const why = card.target === 'ruins' ? '개간할 폐허가 없습니다' : card.target === 'building' ? '철거할 건물이 없습니다' : '소비 건물이 없습니다';
+        const why = card.target === 'ruins' ? '개간할 폐허가 없습니다' : card.target === 'river' ? '다리를 놓을 강이 없습니다' : card.target === 'building' ? '철거할 건물이 없습니다' : '소비 건물이 없습니다';
         return { mode: 'noTarget', reason: why };
       }
       return { mode: 'target', kind: card.target, count: Object.keys(set).length };
@@ -1961,6 +2067,8 @@ window.CAH = window.CAH || {};
       if (!hx.b || C.BUILD[hx.b.t].kind !== 'consumer') return { mode: 'invalid', reason: '소비 건물을 골라 주세요' };
     } else if (card.target === 'ruins') {
       if (hx.t !== 'ruins' || hx.b) return { mode: 'invalid', reason: '빈 폐허를 골라 주세요' };
+    } else if (card.target === 'river') {
+      if (hx.t !== 'river' || hx.b) return { mode: 'invalid', reason: '건물이 없는 강을 골라 주세요' };
     } else if (card.target === 'building') {
       if (!hx.b || hx.b.t === 'capital') return { mode: 'invalid', reason: '철거할 건물을 골라 주세요' };
     }
@@ -2010,6 +2118,21 @@ window.CAH = window.CAH || {};
       case 'd_reclaim':
         st.board[key].t = 'meadow'; st.stats.reclaimed++;
         msg = '폐허를 초원으로 개간했습니다'; break;
+      case 'd_bridge':
+        st.board[key].t = 'meadow';
+        msg = '강 위에 다리를 놓아 초원이 되었습니다'; break;
+      case 'd_irrigation': st.hand.push('c_aqueduct'); st.res.wood += 3; msg = '수로 1장, 목재 +3'; break;
+      case 'd_charter': st.hand.push('c_guild'); st.res.gold += 4; msg = '길드회관 1장, 금화 +4'; break;
+      case 'd_scholars': st.hand.push('c_library'); st.prestige += 3; msg = '도서관 1장, 명성 +3'; break;
+      case 'd_harbor': st.hand.push('c_shipyard'); st.res.gold += 5; msg = '조선소 1장, 금화 +5'; break;
+      case 'd_levee':
+        st.crisisRelief = (st.crisisRelief || 0) + 2;
+        msg = '이번 계절 위기 강도 -2'; break;
+      case 'd_militia':
+        st.bonus.defense += 2; msg = '방어 +2'; break;
+      case 'd_pilgrimage': st.prestige += 9; msg = '명성 +9'; break;
+      case 'd_windfall': st.res.gold += 18; st.prestige = Math.max(0, st.prestige - 2); msg = '금화 +18, 명성 -2'; break;
+      case 'd_census': C.drawCards(2); msg = '카드 2장을 뽑았습니다'; break;
       case 'd_settlers':
         st.hand.push('c_village'); st.hand.push('c_village');
         msg = '손패에 마을 2장'; break;
@@ -2171,7 +2294,8 @@ window.CAH = window.CAH || {};
   /* ---------- 드래프트 ---------- */
   C.openDraft = function (reason) {
     const st = C.st;
-    const n = 3 + (st.relics.indexOf('r_quill') >= 0 ? 1 : 0);
+    const lib = Object.keys(st.board).some(k => st.board[k].b && st.board[k].b.t === 'library');
+    const n = 3 + (st.relics.indexOf('r_quill') >= 0 ? 1 : 0) + (lib ? 1 : 0);
     const rng = C.rng((st.seed ^ (st.turn * 15731 + (reason === 'extra' ? 7 : 0))) >>> 0);
     const opts = [];
     const ownedRelics = st.relics.slice();
@@ -2895,7 +3019,9 @@ window.CAH = window.CAH || {};
     d_audit: 'i_gold', d_smuggle: 'k_supply', d_route: 'k_route', d_patent: 'k_patent',
     d_reclaim: 'k_reclaim', d_settlers: 'b_village', d_festival: 'k_festival', d_artisan: 'b_forge',
     d_muster: 'b_watch', d_vision: 'k_fate', d_reliquary: 'k_relic', d_junk: 'k_junk',
-    d_demolish: 'k_demolish'
+    d_demolish: 'k_demolish', d_irrigation: 'b_aqueduct', d_charter: 'i_crest', d_scholars: 'b_library',
+    d_harbor: 'b_shipyard', d_levee: 'k_route', d_militia: 'b_watch', d_pilgrimage: 'k_festival',
+    d_windfall: 'i_gold', d_bridge: 'k_route', d_census: 'k_supply'
   };
   const DECREE_SUB = {
     d_harvest: '식량 +10', d_timber: '목재 +8', d_prospect: '철재 +6', d_subsidy: '금화 +14',
@@ -2903,13 +3029,17 @@ window.CAH = window.CAH || {};
     d_audit: '금화8 · 명성3', d_smuggle: '자원+4 · 명성-3', d_route: '두 칸 연결', d_patent: '티어 +1',
     d_reclaim: '폐허 → 초원', d_settlers: '마을 2장', d_festival: '명성 +8', d_artisan: '대장간 + 철재2',
     d_muster: '망루 + 금화4', d_vision: '즉시 드래프트', d_reliquary: '유물 1개', d_junk: '효과 없음',
-    d_demolish: '건물 철거'
+    d_demolish: '건물 철거', d_irrigation: '수로 + 목재3', d_charter: '길드회관 · 금화4',
+    d_scholars: '도서관 · 명성3', d_harbor: '조선소 · 금화5', d_levee: '이번 계절 위기 -2',
+    d_militia: '방어 +2', d_pilgrimage: '명성 +9', d_windfall: '금화+18 · 명성-2',
+    d_bridge: '강 → 초원', d_census: '카드 2장'
   };
   const SHORT_OUT = {
     village: '식량 → 금화2·명성1', chapel: '식량 → 명성2', market: '목재 → 금화3',
     forge: '철재 → 금화2·명성1', keep: '철재 → 명성2·방어', mage: '목재 → 명성2',
     granary: '식량 → 금화1·유지-1', trade: '목재 → 금화2·교역', watch: '철재 → 명성1·방어',
-    observatory: '철재 → 명성3'
+    observatory: '철재 → 명성3', aqueduct: '철재 → 금화2·관개', shipyard: '목재 → 금화4',
+    library: '목재 → 명성2·선택+1', guild: '철재 → 금화2·명성1'
   };
 
   let toastN = 0;
@@ -2994,7 +3124,7 @@ window.CAH = window.CAH || {};
     const mode = opts.mode || 'campaign';
     const daily = mode === 'daily';
     const todaySeed = C.hashSeed('daily-' + C.todayKey());
-    const dailyLeader = ['pioneer', 'merchant', 'smith', 'mage'][todaySeed % 4];
+    const dailyLeader = ['pioneer', 'merchant', 'smith', 'mage', 'river'][todaySeed % 5];
     let sel = daily ? dailyLeader : (C.meta.lastLeader || 'pioneer');
     let asc = Math.max(0, Math.min(5, C.meta.lastAsc || 0));
 

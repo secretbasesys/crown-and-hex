@@ -42,7 +42,7 @@
     const seed = C.hashSeed(seedText);
     const asc = Math.max(0, Math.min(5, opts.asc || 0));
     const ascD = C.ASC[asc];
-    const leaderId = opts.leader || (mode === 'daily' ? ['pioneer', 'merchant', 'smith', 'mage'][seed % 4] : 'pioneer');
+    const leaderId = opts.leader || (mode === 'daily' ? ['pioneer', 'merchant', 'smith', 'mage', 'river'][seed % 5] : 'pioneer');
     const L = C.LEADER[leaderId];
 
     const st = {
@@ -289,6 +289,8 @@
         if (hx.b && C.BUILD[hx.b.t].kind === 'consumer') out[k] = true;
       } else if (card.target === 'ruins') {
         if (hx.t === 'ruins' && !hx.b) out[k] = true;
+      } else if (card.target === 'river') {
+        if (hx.t === 'river' && !hx.b) out[k] = true;
       } else if (card.target === 'building') {
         if (hx.b && hx.b.t !== 'capital') out[k] = true;
       }
@@ -316,6 +318,7 @@
         const hx = st.board[k];
         if (hx.b) return;
         if (def.terrain && def.terrain.indexOf(hx.t) < 0) return;
+        if (def.needsRiver && !C.nearRiver(st, hx)) return;
         openTerrain++;
       });
       const places = Object.keys(C.placeableSet()).length;
@@ -345,7 +348,7 @@
       const set = C.targetSet();
       if (!Object.keys(set).length) {
         st.target = null;
-        const why = card.target === 'ruins' ? '개간할 폐허가 없습니다' : card.target === 'building' ? '철거할 건물이 없습니다' : '소비 건물이 없습니다';
+        const why = card.target === 'ruins' ? '개간할 폐허가 없습니다' : card.target === 'river' ? '다리를 놓을 강이 없습니다' : card.target === 'building' ? '철거할 건물이 없습니다' : '소비 건물이 없습니다';
         return { mode: 'noTarget', reason: why };
       }
       return { mode: 'target', kind: card.target, count: Object.keys(set).length };
@@ -482,6 +485,8 @@
       if (!hx.b || C.BUILD[hx.b.t].kind !== 'consumer') return { mode: 'invalid', reason: '소비 건물을 골라 주세요' };
     } else if (card.target === 'ruins') {
       if (hx.t !== 'ruins' || hx.b) return { mode: 'invalid', reason: '빈 폐허를 골라 주세요' };
+    } else if (card.target === 'river') {
+      if (hx.t !== 'river' || hx.b) return { mode: 'invalid', reason: '건물이 없는 강을 골라 주세요' };
     } else if (card.target === 'building') {
       if (!hx.b || hx.b.t === 'capital') return { mode: 'invalid', reason: '철거할 건물을 골라 주세요' };
     }
@@ -531,6 +536,21 @@
       case 'd_reclaim':
         st.board[key].t = 'meadow'; st.stats.reclaimed++;
         msg = '폐허를 초원으로 개간했습니다'; break;
+      case 'd_bridge':
+        st.board[key].t = 'meadow';
+        msg = '강 위에 다리를 놓아 초원이 되었습니다'; break;
+      case 'd_irrigation': st.hand.push('c_aqueduct'); st.res.wood += 3; msg = '수로 1장, 목재 +3'; break;
+      case 'd_charter': st.hand.push('c_guild'); st.res.gold += 4; msg = '길드회관 1장, 금화 +4'; break;
+      case 'd_scholars': st.hand.push('c_library'); st.prestige += 3; msg = '도서관 1장, 명성 +3'; break;
+      case 'd_harbor': st.hand.push('c_shipyard'); st.res.gold += 5; msg = '조선소 1장, 금화 +5'; break;
+      case 'd_levee':
+        st.crisisRelief = (st.crisisRelief || 0) + 2;
+        msg = '이번 계절 위기 강도 -2'; break;
+      case 'd_militia':
+        st.bonus.defense += 2; msg = '방어 +2'; break;
+      case 'd_pilgrimage': st.prestige += 9; msg = '명성 +9'; break;
+      case 'd_windfall': st.res.gold += 18; st.prestige = Math.max(0, st.prestige - 2); msg = '금화 +18, 명성 -2'; break;
+      case 'd_census': C.drawCards(2); msg = '카드 2장을 뽑았습니다'; break;
       case 'd_settlers':
         st.hand.push('c_village'); st.hand.push('c_village');
         msg = '손패에 마을 2장'; break;
@@ -692,7 +712,8 @@
   /* ---------- 드래프트 ---------- */
   C.openDraft = function (reason) {
     const st = C.st;
-    const n = 3 + (st.relics.indexOf('r_quill') >= 0 ? 1 : 0);
+    const lib = Object.keys(st.board).some(k => st.board[k].b && st.board[k].b.t === 'library');
+    const n = 3 + (st.relics.indexOf('r_quill') >= 0 ? 1 : 0) + (lib ? 1 : 0);
     const rng = C.rng((st.seed ^ (st.turn * 15731 + (reason === 'extra' ? 7 : 0))) >>> 0);
     const opts = [];
     const ownedRelics = st.relics.slice();

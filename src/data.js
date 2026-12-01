@@ -6,7 +6,7 @@ window.CAH = window.CAH || {};
 (function (C) {
   'use strict';
 
-  C.VERSION = '1.6.0';
+  C.VERSION = '1.7.0';
   C.RADIUS = 3;
 
   C.TERRAIN = {
@@ -114,8 +114,51 @@ window.CAH = window.CAH || {};
       out: { prestige: 3 },
       desc: '철재 공급로에 붙으면 명성 3을 냅니다.',
       cost: { gold: 14, wood: 5, iron: 5 }
+    },
+    aqueduct: {
+      name: '수로', sprite: 'b_aqueduct', kind: 'consumer', need: 'iron',
+      out: { gold: 2 }, terrain: ['meadow', 'ruins'], unique: true,
+      desc: '철재 공급로에 붙으면 금화 2. 두 칸 안의 농장마다 식량 +1.',
+      cost: { gold: 9, wood: 2, iron: 3 }
+    },
+    shipyard: {
+      name: '조선소', sprite: 'b_shipyard', kind: 'consumer', need: 'wood',
+      out: { gold: 4 }, terrain: ['meadow', 'river'], needsRiver: true, reach2: true,
+      desc: '강가에만 서는 조선소. 두 칸 안의 목재 공급로에 붙으면 금화 4를 냅니다.',
+      cost: { gold: 10, wood: 4 }
+    },
+    library: {
+      name: '도서관', sprite: 'b_library', kind: 'consumer', need: 'wood',
+      out: { prestige: 2 }, unique: true,
+      desc: '목재 공급로에 붙으면 명성 2. 보상 선택지가 한 장 늘어납니다.',
+      cost: { gold: 12, wood: 4, iron: 2 }
+    },
+    guild: {
+      name: '길드회관', sprite: 'b_guild', kind: 'consumer', need: 'iron',
+      out: { gold: 2, prestige: 1 }, unique: true,
+      desc: '철재 공급로에 붙으면 금화 2·명성 1. 마을·시장 하나마다 금화 +1.',
+      cost: { gold: 13, wood: 3, iron: 4 }
     }
   };
+
+  /* 건물 계열 태그 (상업·농업·신앙·군사·마도) */
+  C.TAGS = {
+    commerce: { name: '상업', color: '#e0b25a' },
+    agri: { name: '농업', color: '#9fd07a' },
+    faith: { name: '신앙', color: '#c8b6f0' },
+    military: { name: '군사', color: '#e08a7a' },
+    arcane: { name: '마도', color: '#7fc6e8' }
+  };
+  const TAG_MAP = {
+    farm: ['agri'], windmill: ['agri'], granary: ['agri'], aqueduct: ['agri'],
+    lumber: ['commerce'], village: ['commerce', 'faith'], market: ['commerce'],
+    trade: ['commerce'], shipyard: ['commerce'], guild: ['commerce'],
+    chapel: ['faith'], observatory: ['arcane', 'faith'], library: ['arcane', 'faith'],
+    mine: ['military'], quarry: ['military'], forge: ['military'], keep: ['military'], watch: ['military'],
+    mage: ['arcane']
+  };
+  Object.keys(TAG_MAP).forEach(k => { if (C.BUILD[k]) C.BUILD[k].tags = TAG_MAP[k]; });
+  Object.keys(C.BUILD).forEach(k => { if (!C.BUILD[k].tags) C.BUILD[k].tags = []; });
 
   /* 카드 */
   C.CARD = {};
@@ -136,6 +179,10 @@ window.CAH = window.CAH || {};
   B('c_watch', 'watch');
   B('c_observatory', 'observatory', 'epic');
   B('c_capital', 'capital', 'epic');
+  B('c_aqueduct', 'aqueduct');
+  B('c_shipyard', 'shipyard');
+  B('c_library', 'library', 'rare');
+  B('c_guild', 'guild', 'rare');
 
   const D = (id, name, text, rarity, target) => {
     C.CARD[id] = { id: id, type: 'decree', name: name, text: text, rarity: rarity || 'common', target: target || null };
@@ -160,6 +207,24 @@ window.CAH = window.CAH || {};
   D('d_bounty', '현상금 사냥', '금화 +6, 명성 +3을 얻습니다.', 'rare');
   D('d_demolish', '철거', '건물 하나를 헐고 비용의 절반을 돌려받습니다.', 'common', 'building');
   D('d_junk', '부패한 장부', '아무 효과도 없습니다. 손에 들고 턴을 마치면 금화 1을 잃습니다.');
+  D('d_irrigation', '수로 공사', '손패에 수로 카드 1장을 더하고 목재 +3을 얻습니다.', 'common', null);
+  D('d_charter', '길드 인가', '손패에 길드회관 카드 1장을 더하고 금화 +4를 얻습니다.', 'rare');
+  D('d_scholars', '학자 초빙', '손패에 도서관 카드 1장을 더하고 명성 +3을 얻습니다.', 'rare');
+  D('d_harbor', '항구 허가', '손패에 조선소 카드 1장을 더하고 금화 +5를 얻습니다.', 'rare');
+  D('d_levee', '제방 공사', '이번 계절 위기 강도를 2 낮춥니다.', 'rare');
+  D('d_militia', '민병 소집', '방어 +2를 얻습니다. (이번 판 내내)');
+  D('d_pilgrimage', '순례', '명성 +9를 얻습니다. (금화 7 필요)', 'rare');
+  D('d_windfall', '횡재', '금화 +18을 얻지만 명성 -2.');
+  D('d_bridge', '다리 놓기', '강 하나를 초원으로 바꿉니다.', 'common', 'river');
+  D('d_census', '호구 조사', '카드를 2장 뽑습니다.');
+  C.CARD.d_pilgrimage.cost = { gold: 7 };
+  C.CARD.d_levee.cost = { gold: 8 };
+  C.CARD.d_militia.cost = { gold: 6 };
+  C.CARD.d_irrigation.cost = { gold: 4 };
+  C.CARD.d_charter.cost = { gold: 6 };
+  C.CARD.d_scholars.cost = { gold: 6 };
+  C.CARD.d_harbor.cost = { gold: 5 };
+  C.CARD.d_bridge.cost = { gold: 3, wood: 3 };
   C.CARD.d_festival.cost = { gold: 6 };
 
   C.CARD_LIST = Object.keys(C.CARD);
@@ -319,30 +384,40 @@ window.CAH = window.CAH || {};
     pioneer: {
       name: '개척왕 아르덴', short: '개척왕', portrait: 'l_pioneer', relic: 'r_banner',
       start: { gold: 30, wood: 8, iron: 4, grain: 6 },
-      perks: { farmCost: 1, buildCost: { windmill: { gold: 1 } } },
+      perks: { farmCost: 1, buildCost: { windmill: { gold: -1 } } },
       desc: '새 땅을 밟는 젊은 왕. 농장 값이 1 싸고 목재를 넉넉히 들고 시작합니다.',
       deck: ['c_farm', 'd_reclaim']
     },
     merchant: {
       name: '상인길드장 미라', short: '길드장', portrait: 'l_merchant', relic: 'r_seal',
-      start: { gold: 42, wood: 10, iron: 4, grain: 6 },
-      perks: { buildMult: { market: 1.5, village: 1.5 }, gold: 3, buildCost: { market: { gold: 2 }, village: { gold: 1 }, trade: { wood: 1 } } },
-      desc: '금화 45로 시작하고 마을·시장 산출이 50% 늘어납니다. 교역로가 처음부터 열려 있습니다.',
+      start: { gold: 46, wood: 10, iron: 4, grain: 6 },
+      perks: { buildMult: { market: 1.6, village: 1.6 }, gold: 5, buildCost: { market: { gold: -2 }, village: { gold: -1 }, trade: { wood: -1 } } },
+      desc: '금화 46과 매 턴 금화 +5. 마을·시장 산출이 60% 늘어납니다. 교역로가 처음부터 열려 있습니다.',
       deck: ['c_market', 'd_route']
     },
     smith: {
       name: '대장장이 그로운', short: '대장장이', portrait: 'l_smith', relic: 'r_anvil',
       start: { gold: 28, wood: 9, iron: 10, grain: 6 },
-      perks: { producerFlatBuild: { mine: 1 }, buildMult: { forge: 1.5 }, iron: 2, buildCost: { forge: { gold: 2, iron: 1 }, mine: { gold: 1 }, watch: { iron: 1 } } },
-      desc: '철재 10을 들고 시작합니다. 광산 +1, 대장간 산출 50%.',
+      perks: { producerFlatBuild: { mine: 2 }, buildMult: { forge: 1.6 }, iron: 3, buildCost: { forge: { gold: -2, iron: -1 }, mine: { gold: -1 }, watch: { iron: -1 } } },
+      desc: '철재 10과 매 턴 철재 +3. 광산 +2, 대장간 산출 60%.',
       deck: ['c_forge', 'd_artisan']
     },
     mage: {
       name: '왕실마도사 셀린', short: '마도사', portrait: 'l_mage', relic: 'r_crystal',
-      start: { gold: 32, wood: 9, iron: 7, grain: 6 },
-      perks: { buildMult: { mage: 2, observatory: 1.5 }, buildCost: { mage: { gold: 3 }, observatory: { gold: 3 }, chapel: { gold: 1 } } },
-      desc: '마탑 산출이 두 배입니다. 별의 수정으로 계절마다 자원을 보충합니다.',
+      start: { gold: 34, wood: 9, iron: 7, grain: 6 },
+      perks: { buildMult: { mage: 2.2, observatory: 1.6 }, buildCost: { mage: { gold: -3 }, observatory: { gold: -3 }, chapel: { gold: -1 } } },
+      desc: '마탑 산출이 2.2배, 천문대 1.6배. 별의 수정으로 계절마다 자원을 보충합니다.',
       deck: ['c_mage', 'd_vision']
+    },
+    river: {
+      name: '뱃사공 왕 로웬', short: '강의 왕', portrait: 'l_river', relic: 'r_compass',
+      start: { gold: 36, wood: 14, iron: 5, grain: 8 },
+      perks: {
+        buildMult: { shipyard: 2, trade: 1.4 }, gold: 3, riverFarm: 1,
+        buildCost: { shipyard: { gold: -4 }, aqueduct: { gold: -2 }, market: { wood: -1 } }
+      },
+      desc: '조선소 산출 두 배, 강가 농장 +1. 목재 14를 들고 시작합니다.',
+      deck: ['c_shipyard', 'd_harbor']
     }
   };
 

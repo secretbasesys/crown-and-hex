@@ -440,6 +440,7 @@ html, body {
 
 /* 지도자 선택 */
 .leaderGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.leaderCard:last-child:nth-child(odd) { grid-column: span 2; }
 .leaderCard {
   display: flex; gap: 8px; align-items: flex-start; text-align: left;
   background: linear-gradient(180deg, #fff8e6, #e9d8b4); border: 2px solid #8a7448;
