@@ -696,7 +696,7 @@ window.CAH = window.CAH || {};
 (function (C) {
   'use strict';
 
-  C.VERSION = '1.5.0';
+  C.VERSION = '1.5.1';
   C.RADIUS = 3;
 
   C.TERRAIN = {
@@ -2919,7 +2919,7 @@ window.CAH = window.CAH || {};
     const g = delta.grain;
     $('#mobileIncome').innerHTML = '<b style="color:#cfe3b8">' + C.RANK[st.rankIdx || 0].name + '</b> · 턴마다 금화 ' + signed(eco.inc.gold) + ' · 명성 ' + signed(eco.prestige) +
       ' · 식량 <span class="' + (g < 0 ? 'bad' : '') + '">' + signed(g) + '</span>' +
-      ' (유지 -' + eco.upkeep + ')';
+      ' (유지 ' + (eco.upkeep > 0 ? '-' + eco.upkeep : '0') + ')';
     if (st.crisis) {
       $('#mobileCrisis').innerHTML = '<b>' + esc(st.crisis.name) + '</b> ' + esc(st.crisis.text) +
         ' <span class="ct">대비: ' + esc(st.crisis.counter) + '</span>';
