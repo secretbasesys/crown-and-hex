@@ -1,0 +1,8 @@
+__pycache__/
+shots/
+assets_raw/
+gen_log*.txt
+*.pyc
+crop*.png
+contact.png
+preview_assets.png

@@ -1,0 +1,750 @@
+/* ============================================================
+   크라운 앤 헥스 — 엔진 (상태·턴·드래프트·저장)
+   ============================================================ */
+(function (C) {
+  'use strict';
+
+  const SAVE = 'cah.save.v1';
+  const META = 'cah.meta.v1';
+
+  /* ---------- 메타(영구 기록) ---------- */
+  C.loadMeta = function () {
+    try {
+      const raw = localStorage.getItem(META);
+      if (raw) {
+        const m = JSON.parse(raw);
+        return Object.assign(JSON.parse(JSON.stringify(C.META_DEFAULT)), m);
+      }
+    } catch (e) { /* 손상된 기록은 새로 시작 */ }
+    return JSON.parse(JSON.stringify(C.META_DEFAULT));
+  };
+  C.meta = C.loadMeta();
+  C.saveMeta = function () { try { localStorage.setItem(META, JSON.stringify(C.meta)); } catch (e) {} };
+
+  C.todayKey = function () {
+    const d = new Date();
+    const p = (n) => (n < 10 ? '0' + n : '' + n);
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  };
+
+  /* ---------- 새 왕국 ---------- */
+  C.BASE_DECK = ['c_farm', 'c_farm', 'c_lumber', 'c_lumber', 'c_mine', 'c_village', 'c_village',
+    'c_market', 'c_windmill', 'd_harvest', 'd_timber', 'd_subsidy'];
+
+  C.newRun = function (opts) {
+    opts = opts || {};
+    const mode = opts.mode || 'campaign';
+    let seedText = opts.seedText || '';
+    if (mode === 'daily') seedText = 'daily-' + C.todayKey();
+    if (!seedText) seedText = 'crown-' + Date.now() + '-' + Math.floor(Math.random() * 1e6);
+    const seed = C.hashSeed(seedText);
+    const asc = Math.max(0, Math.min(5, opts.asc || 0));
+    const ascD = C.ASC[asc];
+    const leaderId = opts.leader || (mode === 'daily' ? ['pioneer', 'merchant', 'smith', 'mage'][seed % 4] : 'pioneer');
+    const L = C.LEADER[leaderId];
+
+    const st = {
+      v: 1, seed: seed, seedText: seedText, leader: leaderId, asc: asc, mode: mode,
+      turn: 1, endless: false, finished: false, victory: false,
+      res: {
+        gold: Math.max(8, L.start.gold - ascD.start),
+        wood: Math.max(2, L.start.wood - Math.floor(ascD.start / 3)),
+        iron: Math.max(0, L.start.iron - Math.floor(ascD.start / 4)),
+        grain: L.start.grain
+      },
+      prestige: 0, seasonStartPrestige: 0,
+      board: C.genBoard(seed),
+      hand: [], deck: [], discard: [],
+      relics: [L.relic],
+      crisis: null, crisisPower: ascD.crisis, goal: null,
+      seasonFirstUsed: false, famine: false, charge: 1,
+      log: [], stats: {
+        built: 1, cardsPlayed: 0, tier3Best: 0, tier2Best: 0, relics: 1,
+        routes: 0, reclaimed: 0, peakPrestige: 0, famineCount: 0,
+        turnBuilds: 0, maxTurnBuilds: 0, seasons: 0, goalsMet: 0
+      },
+      phase: 'play', sel: null, target: null, preview: null,
+      draft: null, pending: null, seasonResult: null, result: null,
+      startedAt: Date.now()
+    };
+
+    // 덱
+    let deck = C.BASE_DECK.slice().concat(L.deck);
+    for (let i = 0; i < ascD.junk; i++) deck.push('d_junk');
+    const rng = C.rng(seed ^ 0x9e3779b9);
+    st.deck = C.shuffle(rng, deck);
+    st.crisis = Object.assign({}, C.SEASON[0].crisis);
+    st.goal = C.rollGoal(st, 0);
+    C.st = st;
+    C.drawCards(5);
+    C.log('왕국을 세웠습니다. ' + L.name + '의 통치가 시작됩니다.', 'good');
+    C.evaluate(st);
+    C.save();
+    return st;
+  };
+
+  C.rollGoal = function (st, season) {
+    const pool = C.GOAL_POOL;
+    const rng = C.rng((st.seed ^ (season * 7777 + st.turn * 31)) >>> 0);
+    const g = pool[Math.floor(rng() * pool.length)];
+    const target = g.base + g.step * season;
+    return { kind: g.kind, text: g.text.replace('%n', target), target: target };
+  };
+
+  C.goalValue = function (st, goal) {
+    const eco = st.eco || C.evaluate(st);
+    switch (goal.kind) {
+      case 'prestige': return st.prestige;
+      case 'buildings': return eco.buildings;
+      case 'tier2': return eco.consumers.filter(c => c.tier >= 2).length;
+      case 'gold': return st.res.gold;
+      case 'links': return eco.links.length > 0 ? eco.consumers.filter(c => c.links > 0).length : 0;
+      default: return 0;
+    }
+  };
+  C.goalMet = function (st, goal) {
+    goal = goal || st.goal;
+    return C.goalValue(st, goal) >= goal.target;
+  };
+
+  /* ---------- 카드 ---------- */
+  C.handSize = function (st) {
+    st = st || C.st;
+    let n = 5;
+    if (st.relics.indexOf('r_hourglass') >= 0) n += 1;
+    return Math.min(6, n);
+  };
+
+  C.drawCards = function (n) {
+    const st = C.st;
+    for (let i = 0; i < n; i++) {
+      if (st.hand.length >= C.handSize(st)) break;
+      if (!st.deck.length) {
+        if (!st.discard.length) break;
+        const rng = C.rng((st.seed ^ (st.turn * 9173 + st.hand.length * 13)) >>> 0);
+        st.deck = C.shuffle(rng, st.discard);
+        st.discard = [];
+      }
+      st.hand.push(st.deck.pop());
+    }
+  };
+
+  C.save = function () {
+    try {
+      if (!C.st) return;
+      const copy = JSON.parse(JSON.stringify(C.st));
+      copy.eco = null;
+      localStorage.setItem(SAVE, JSON.stringify(copy));
+    } catch (e) {}
+  };
+  C.hasSave = function () {
+    try {
+      const raw = localStorage.getItem(SAVE);
+      if (!raw) return null;
+      const s = JSON.parse(raw);
+      if (!s || s.v !== 1 || !s.board) return null;
+      if (s.finished) return null;
+      return s;
+    } catch (e) { return null; }
+  };
+  C.resume = function () {
+    const s = C.hasSave();
+    if (!s) return null;
+    s.eco = null;
+    C.st = s;
+    C.evaluate(s);
+    return s;
+  };
+  C.clearSave = function () { try { localStorage.removeItem(SAVE); } catch (e) {} };
+
+  /* ---------- 기록 ---------- */
+  C.log = function (text, kind) {
+    const st = C.st;
+    if (!st) return;
+    st.log.push({ t: st.turn, text: text, kind: kind || 'info' });
+    if (st.log.length > 60) st.log.splice(0, st.log.length - 60);
+  };
+
+  /* ---------- 선택·건설 ---------- */
+  C.placeableSet = function () {
+    const st = C.st;
+    const out = {};
+    if (!st || !st.sel) return out;
+    const card = C.CARD[st.hand[st.sel.i]];
+    if (!card || card.type !== 'building') return out;
+    Object.keys(st.board).forEach(k => {
+      const chk = C.canPlace(st, card.build, st.board[k]);
+      if (chk.ok) out[k] = chk.cost;
+    });
+    return out;
+  };
+
+  C.targetSet = function () {
+    const st = C.st;
+    const out = {};
+    if (!st || !st.target) return out;
+    const card = C.CARD[st.hand[st.target.i]];
+    if (!card || !card.target) return out;
+    Object.keys(st.board).forEach(k => {
+      const hx = st.board[k];
+      if (card.target === 'consumer') {
+        if (hx.b && C.BUILD[hx.b.t].kind === 'consumer') out[k] = true;
+      } else if (card.target === 'ruins') {
+        if (hx.t === 'ruins' && !hx.b) out[k] = true;
+      }
+    });
+    return out;
+  };
+
+  C.selectHand = function (i) {
+    const st = C.st;
+    if (!st || st.phase !== 'play') return { mode: 'blocked' };
+    const id = st.hand[i];
+    const card = C.CARD[id];
+    if (!card) return { mode: 'blocked' };
+    st.preview = null;
+    if (card.type === 'building') {
+      const cost = C.costOf(st, card.build, { t: 'meadow' });
+      const afford = C.canAfford(st, cost);
+      st.sel = { i: i };
+      st.target = null;
+      if (!afford) {
+        const cost0 = C.costOf(st, card.build, null);
+        return { mode: 'poor', reason: C.poorText(st, cost0) };
+      }
+      return { mode: 'place', count: Object.keys(C.placeableSet()).length };
+    }
+    // 칙령
+    if (card.cost && !C.canAfford(st, card.cost)) return { mode: 'poor', reason: C.poorText(st, card.cost) };
+    if (card.target) {
+      st.sel = null; st.target = { i: i };
+      const set = C.targetSet();
+      if (!Object.keys(set).length) { st.target = null; return { mode: 'noTarget', reason: card.target === 'ruins' ? '개간할 폐허가 없습니다' : '소비 건물이 없습니다' }; }
+      return { mode: 'target', kind: card.target, count: Object.keys(set).length };
+    }
+    C.applyDecree(i, null);
+    return { mode: 'applied' };
+  };
+
+  C.poorText = function (st, cost) {
+    const miss = [];
+    if (st.res.gold < (cost.gold || 0)) miss.push('금화 ' + (cost.gold - st.res.gold));
+    if (st.res.wood < (cost.wood || 0)) miss.push('목재 ' + (cost.wood - st.res.wood));
+    if (st.res.iron < (cost.iron || 0)) miss.push('철재 ' + (cost.iron - st.res.iron));
+    return miss.length ? miss.join(', ') + ' 부족' : '비용이 부족합니다';
+  };
+
+  C.cancelSelection = function () {
+    if (!C.st) return;
+    C.st.sel = null; C.st.target = null; C.st.preview = null;
+  };
+
+  /* 가상 배치 후 증감 미리보기 */
+  C.simPlace = function (type, key) {
+    const st = C.st;
+    const before = C.evaluate(st);
+    const clone = {
+      res: Object.assign({}, st.res), board: {}, relics: st.relics, leader: st.leader,
+      asc: st.asc, crisis: st.crisis, famine: st.famine
+    };
+    Object.keys(st.board).forEach(k => { clone.board[k] = { q: st.board[k].q, r: st.board[k].r, t: st.board[k].t, b: st.board[k].b ? Object.assign({}, st.board[k].b) : null }; });
+    const hx = clone.board[key];
+    hx.b = { t: type, royal: 0, route: false };
+    const after = C.evaluate(clone);
+    C.evaluate(st);
+    const d = {
+      grain: after.inc.grain - before.inc.grain,
+      wood: after.inc.wood - before.inc.wood,
+      iron: after.inc.iron - before.inc.iron,
+      gold: after.inc.gold - before.inc.gold,
+      prestige: after.prestige - before.prestige
+    };
+    const cAfter = after.consumers.filter(c => c.key === key)[0];
+    const gained = after.consumers.filter(c => before.consumers.filter(b => b.key === c.key && b.tier === c.tier).length === 0);
+    let tierUp = null;
+    gained.forEach(c => {
+      const b = before.consumers.filter(x => x.key === c.key)[0];
+      if (b && c.tier > b.tier) tierUp = { key: c.key, from: b.tier, to: c.tier };
+    });
+    return { diff: d, consumer: cAfter || null, tierUp: tierUp, cost: C.costOf(st, type, st.board[key]) };
+  };
+
+  C.tapHex = function (key) {
+    const st = C.st;
+    if (!st) return { mode: 'none' };
+    if (st.phase !== 'play') return { mode: 'blocked' };
+    if (st.target) return C.applyTarget(key);
+    if (st.sel) {
+      const card = C.CARD[st.hand[st.sel.i]];
+      const hex = st.board[key];
+      const chk = C.canPlace(st, card.build, hex);
+      if (!chk.ok) return { mode: 'invalid', reason: chk.reason };
+      if (st.preview === key) return C.confirmPlace();
+      st.preview = key;
+      const sim = C.simPlace(card.build, key);
+      return { mode: 'preview', key: key, cost: chk.cost, sim: sim };
+    }
+    if (st.board[key].b) return { mode: 'info', info: C.hexInfo(key) };
+    return { mode: 'empty', terrain: st.board[key].t };
+  };
+
+  C.confirmPlace = function () {
+    const st = C.st;
+    if (!st || !st.sel || !st.preview) return { ok: false };
+    const key = st.preview;
+    const cardId = st.hand[st.sel.i];
+    const card = C.CARD[cardId];
+    const hex = st.board[key];
+    const chk = C.canPlace(st, card.build, hex);
+    if (!chk.ok) return { ok: false, reason: chk.reason };
+    if (!C.canAfford(st, chk.cost)) return { ok: false, reason: C.poorText(st, chk.cost) };
+    st.res.gold -= chk.cost.gold || 0;
+    st.res.wood -= chk.cost.wood || 0;
+    st.res.iron -= chk.cost.iron || 0;
+    hex.b = { t: card.build, royal: 0, route: false };
+    st.hand.splice(st.sel.i, 1);
+    st.discard.push(cardId);
+    if (st.relics.indexOf('r_banner') >= 0) st.seasonFirstUsed = true;
+    st.stats.built++;
+    st.stats.turnBuilds = (st.stats.turnBuilds || 0) + 1;
+    st.stats.maxTurnBuilds = Math.max(st.stats.maxTurnBuilds, st.stats.turnBuilds);
+    st.sel = null; st.preview = null;
+    const eco = C.evaluate(st);
+    st.stats.tier3Best = Math.max(st.stats.tier3Best, eco.consumers.filter(c => c.tier >= 3).length);
+    st.stats.tier2Best = Math.max(st.stats.tier2Best, eco.consumers.filter(c => c.tier >= 2).length);
+    C.log(C.josa(C.BUILD[card.build].name, '을', '를') + ' 세웠습니다.', 'build');
+    C.save(); C.checkAch();
+    return { ok: true, key: key, type: card.build, eco: eco };
+  };
+
+  C.hexInfo = function (key) {
+    const st = C.st;
+    const hx = st.board[key];
+    const eco = st.eco || C.evaluate(st);
+    const t = hx.b && hx.b.t;
+    const info = { key: key, terrain: hx.t, terrainName: C.TERRAIN[hx.t].name };
+    if (!t) return info;
+    const def = C.BUILD[t];
+    info.type = t; info.name = def.name; info.kind = def.kind; info.desc = def.desc;
+    if (def.kind === 'producer') {
+      const p = eco.producers.filter(x => x.key === key)[0];
+      info.amount = p ? p.amount : 0; info.res = def.res;
+    } else if (def.kind === 'consumer') {
+      const c = eco.consumers.filter(x => x.key === key)[0];
+      info.tier = c ? c.tier : 0; info.links = c ? c.links : 0;
+      info.out = c ? c.out : {}; info.need = def.need;
+      info.royal = hx.b.royal || 0; info.route = !!hx.b.route;
+    } else {
+      info.out = def.out;
+    }
+    return info;
+  };
+
+  /* ---------- 칙령 ---------- */
+  C.applyTarget = function (key) {
+    const st = C.st;
+    if (!st.target) return { mode: 'none' };
+    const i = st.target.i;
+    const card = C.CARD[st.hand[i]];
+    const hx = st.board[key];
+    if (card.target === 'consumer') {
+      if (!hx.b || C.BUILD[hx.b.t].kind !== 'consumer') return { mode: 'invalid', reason: '소비 건물을 골라 주세요' };
+    } else if (card.target === 'ruins') {
+      if (hx.t !== 'ruins' || hx.b) return { mode: 'invalid', reason: '빈 폐허를 골라 주세요' };
+    }
+    C.applyDecree(i, key);
+    return { mode: 'applied', key: key };
+  };
+
+  C.applyDecree = function (i, key) {
+    const st = C.st;
+    const id = st.hand[i];
+    const card = C.CARD[id];
+    if (card.cost) {
+      st.res.gold -= card.cost.gold || 0;
+      st.res.wood -= card.cost.wood || 0;
+      st.res.iron -= card.cost.iron || 0;
+    }
+    st.hand.splice(i, 1);
+    st.discard.push(id);
+    st.stats.cardsPlayed++;
+    st.sel = null; st.target = null; st.preview = null;
+    let msg = '';
+
+    switch (id) {
+      case 'd_harvest': st.res.grain += 10; msg = '식량 +10'; break;
+      case 'd_timber': st.res.wood += 8; msg = '목재 +8'; break;
+      case 'd_prospect': st.res.iron += 6; msg = '철재 +6'; break;
+      case 'd_subsidy': st.res.gold += 14; msg = '금화 +14'; break;
+      case 'd_route':
+        st.board[key].b.route = true; st.stats.routes++;
+        msg = C.BUILD[st.board[key].b.t].name + '에 교역로를 냈습니다'; break;
+      case 'd_patent':
+        st.board[key].b.royal = (st.board[key].b.royal || 0) + 1;
+        msg = C.BUILD[st.board[key].b.t].name + '에 왕실 인가를 내렸습니다'; break;
+      case 'd_reclaim':
+        st.board[key].t = 'meadow'; st.stats.reclaimed++;
+        msg = '폐허를 초원으로 개간했습니다'; break;
+      case 'd_settlers':
+        st.hand.push('c_village'); st.hand.push('c_village');
+        msg = '손패에 마을 2장'; break;
+      case 'd_festival': st.prestige += 8; msg = '명성 +8'; break;
+      case 'd_audit': st.res.gold += 8; st.prestige += 3; msg = '금화 +8, 명성 +3'; break;
+      case 'd_artisan': st.hand.push('c_forge'); st.res.iron += 2; msg = '대장간 1장, 철재 +2'; break;
+      case 'd_smuggle':
+        st.res.grain += 4; st.res.wood += 4; st.res.iron += 4; st.res.gold += 4;
+        st.prestige = Math.max(0, st.prestige - 3); msg = '자원 +4씩, 명성 -3'; break;
+      case 'd_muster': st.hand.push('c_watch'); st.res.gold += 4; msg = '망루 1장, 금화 +4'; break;
+      case 'd_reliquary': {
+        const pool = Object.keys(C.RELIC).filter(r => st.relics.indexOf(r) < 0);
+        if (pool.length) {
+          const rng = C.rng((st.seed ^ (st.turn * 4001 + st.relics.length * 97)) >>> 0);
+          const got = pool[Math.floor(rng() * pool.length)];
+          C.grantRelic(got); msg = '유물 «' + C.RELIC[got].name + '» 획득';
+        } else { st.prestige += 10; msg = '명성 +10'; }
+        break;
+      }
+      case 'd_vision':
+        st.pendingVision = true; msg = '별빛이 내려옵니다'; break;
+      case 'd_junk': msg = '부패한 장부를 태웠습니다'; break;
+      default: msg = card.name + '을(를) 사용했습니다';
+    }
+    if (card.cost && card.cost.gold) msg += ' (금화 -' + card.cost.gold + ')';
+    C.log(msg, 'decree');
+    const eco = C.evaluate(st);
+    st.stats.tier3Best = Math.max(st.stats.tier3Best, eco.consumers.filter(c => c.tier >= 3).length);
+    C.save(); C.checkAch();
+    return { ok: true, msg: msg };
+  };
+
+  C.grantRelic = function (id) {
+    const st = C.st;
+    if (st.relics.indexOf(id) >= 0) return;
+    st.relics.push(id);
+    st.stats.relics = st.relics.length;
+    const fx = C.RELIC[id].fx || {};
+    if (fx.onGet) {
+      if (fx.onGet.gold) st.res.gold += fx.onGet.gold;
+      if (fx.onGet.wood) st.res.wood += fx.onGet.wood;
+      if (fx.onGet.iron) st.res.iron += fx.onGet.iron;
+      if (fx.onGet.grain) st.res.grain += fx.onGet.grain;
+      if (fx.onGet.prestige) st.prestige += fx.onGet.prestige;
+    }
+    if (C.meta.relicsSeen.indexOf(id) < 0) { C.meta.relicsSeen.push(id); C.saveMeta(); }
+    C.evaluate(st);
+  };
+
+  /* ---------- 턴 종료 ---------- */
+  C.endTurn = function () {
+    const st = C.st;
+    if (!st || st.phase !== 'play') return { ok: false };
+    const eco = C.evaluate(st);
+    const gain = {
+      grain: eco.inc.grain, wood: eco.inc.wood, iron: eco.inc.iron, gold: eco.inc.gold,
+      prestige: eco.prestige
+    };
+    st.res.grain += gain.grain; st.res.wood += gain.wood; st.res.iron += gain.iron; st.res.gold += gain.gold;
+    st.prestige += gain.prestige;
+
+    // 부패한 장부
+    const junk = st.hand.filter(x => x === 'd_junk').length;
+    if (junk) st.res.gold = Math.max(0, st.res.gold - junk);
+
+    // 산적
+    const bandit = eco.banditLoss;
+    if (bandit) st.res.gold = Math.max(0, st.res.gold - bandit);
+
+    // 식량 유지비
+    const upkeep = eco.upkeep;
+    let famine = false;
+    if (st.res.grain < upkeep) {
+      famine = true;
+      st.res.grain = 0;
+      st.prestige = Math.max(0, st.prestige - 4);
+      st.stats.famineCount++;
+      st.famine = true;
+    } else {
+      st.res.grain -= upkeep;
+      st.famine = false;
+    }
+    st.stats.peakPrestige = Math.max(st.stats.peakPrestige, st.prestige);
+
+    const seasonEnd = (st.turn % 5 === 0);
+    st.pending = {
+      gain: gain, eco: eco, bandit: bandit, upkeep: upkeep, famine: famine, junk: junk,
+      seasonEnd: seasonEnd, goalMet: seasonEnd ? C.goalMet(st) : false
+    };
+    st.phase = 'resolve';
+    st.sel = null; st.target = null; st.preview = null;
+    st.stats.turnBuilds = 0;
+    C.save(); C.checkAch();
+    return { ok: true, p: st.pending };
+  };
+
+  /* 계절 마무리 */
+  C.afterResolve = function () {
+    const st = C.st;
+    const p = st.pending || {};
+    if (p.seasonEnd) {
+      st.stats.seasons++;
+      const met = C.goalMet(st);
+      const res = { met: met, goal: st.goal, value: C.goalValue(st, st.goal), reward: null, penalty: 0 };
+      if (met) {
+        st.stats.goalsMet++;
+        const g = 12 + (st.relics.indexOf('r_bell') >= 0 ? 8 : 0);
+        st.res.gold += g; st.res.wood += 4; st.prestige += 5;
+        res.reward = { gold: g, wood: 4, prestige: 5 };
+        C.log('계절 목표를 달성했습니다. 금화 +' + g + ', 목재 +4, 명성 +5', 'good');
+      } else {
+        st.prestige = Math.max(0, st.prestige - 8);
+        res.penalty = 8;
+        C.log('계절 목표를 놓쳤습니다. 명성 -8', 'bad');
+      }
+      st.seasonResult = res;
+      st.phase = 'season';
+      C.save();
+      return { type: 'season', result: res };
+    }
+    C.openDraft('turn');
+    return { type: 'draft' };
+  };
+
+  C.closeSeason = function () {
+    const st = C.st;
+    st.seasonResult = null;
+    if (st.turn >= 20 && !st.endless) {
+      C.finishRun();
+      return { type: 'over', result: st.result };
+    }
+    // 다음 계절 준비
+    const nextSeason = Math.floor(st.turn / 5) % 4;
+    st.crisis = Object.assign({}, C.SEASON[nextSeason].crisis);
+    st.crisisPower = C.ASC[st.asc].crisis;
+    st.goal = C.rollGoal(st, nextSeason);
+    st.seasonFirstUsed = false;
+    st.seasonStartPrestige = st.prestige;
+    st.charge = 1;
+    if (st.relics.indexOf('r_map') >= 0) {
+      const ruins = Object.keys(st.board).filter(k => st.board[k].t === 'ruins' && !st.board[k].b);
+      if (ruins.length) { st.board[ruins[0]].t = 'meadow'; st.stats.reclaimed++; C.log('고지도가 폐허를 초원으로 이끌었습니다.', 'good'); }
+    }
+    st.phase = 'play';
+    C.log(C.josa(C.SEASON[nextSeason].name, '이', '가') + ' 시작됩니다. 위기: ' + st.crisis.name, 'season');
+    C.evaluate(st);
+    C.openDraft('turn');
+    return { type: 'draft' };
+  };
+
+  /* ---------- 드래프트 ---------- */
+  C.openDraft = function (reason) {
+    const st = C.st;
+    const n = 3 + (st.relics.indexOf('r_quill') >= 0 ? 1 : 0);
+    const rng = C.rng((st.seed ^ (st.turn * 15731 + (reason === 'extra' ? 7 : 0))) >>> 0);
+    const opts = [];
+    const ownedRelics = st.relics.slice();
+    const relicPool = Object.keys(C.RELIC).filter(r => ownedRelics.indexOf(r) < 0);
+    const forceRelic = (st.turn % 5 === 0) && relicPool.length > 0;
+
+    for (let i = 0; i < n; i++) {
+      const r = rng();
+      const wantRelic = (i === 0 && forceRelic) || r < 0.08;
+      if (wantRelic && relicPool.length) {
+        const id = relicPool[Math.floor(rng() * relicPool.length)];
+        relicPool.splice(relicPool.indexOf(id), 1);
+        opts.push({ type: 'relic', id: id });
+        continue;
+      }
+      if (r > 0.86) {
+        opts.push({ type: 'res', res: { gold: 14, wood: 5, iron: 3 } });
+        continue;
+      }
+      const pool = C.CARD_LIST.filter(c => c !== 'c_capital' && c !== 'd_junk');
+      const weights = pool.map(c => C.CARD[c].rarity === 'epic' ? 1 : C.CARD[c].rarity === 'rare' ? 3 : 7);
+      let tot = weights.reduce((a, b) => a + b, 0), pick = rng() * tot;
+      let id = pool[0];
+      for (let j = 0; j < pool.length; j++) { pick -= weights[j]; if (pick <= 0) { id = pool[j]; break; } }
+      opts.push({ type: 'card', id: id });
+    }
+    st.draft = { options: opts, reason: reason, rerolled: false };
+    st.phase = 'draft';
+    C.save();
+    return st.draft;
+  };
+
+  C.takeDraft = function (i) {
+    const st = C.st;
+    if (!st.draft) return { ok: false };
+    const opt = st.draft.options[i];
+    if (!opt) return { ok: false };
+    let msg = '';
+    if (opt.type === 'card') {
+      if (st.hand.length < C.handSize(st)) st.hand.push(opt.id);
+      else st.discard.push(opt.id);
+      msg = '«' + C.CARD[opt.id].name + '» 카드를 얻었습니다';
+    } else if (opt.type === 'relic') {
+      C.grantRelic(opt.id);
+      msg = '유물 «' + C.RELIC[opt.id].name + '» 획득';
+    } else {
+      st.res.gold += opt.res.gold; st.res.wood += opt.res.wood; st.res.iron += opt.res.iron;
+      msg = '금화 +' + opt.res.gold + ', 목재 +' + opt.res.wood + ', 철재 +' + opt.res.iron;
+    }
+    C.log(msg, 'reward');
+    const reason = st.draft.reason;
+    st.draft = null;
+    if (reason === 'extra') {
+      st.phase = 'play';
+      C.evaluate(st);
+      C.save();
+      return { ok: true, msg: msg, extra: true };
+    }
+    C.nextTurn();
+    return { ok: true, msg: msg };
+  };
+
+  C.skipDraft = function () {
+    const st = C.st;
+    if (!st.draft) return { ok: false };
+    st.res.gold += 6;
+    C.log('보상을 건너뛰고 금화 +6을 받았습니다.', 'reward');
+    const reason = st.draft.reason;
+    st.draft = null;
+    if (reason === 'extra') { st.phase = 'play'; C.save(); return { ok: true, extra: true }; }
+    C.nextTurn();
+    return { ok: true };
+  };
+
+  C.rerollDraft = function () {
+    const st = C.st;
+    if (!st.draft) return;
+    if (st.relics.indexOf('r_orb') < 0) return;
+    if (st.draft.rerolled) return;
+    st.draft.rerolled = true;
+    st.pendingReroll = true;
+    C.openDraft(st.draft.reason);
+    st.draft.rerolled = true;
+  };
+
+  C.nextTurn = function () {
+    const s = C.st;
+    s.turn++;
+    s.phase = 'play';
+    s.sel = null; s.target = null; s.preview = null;
+    s.draft = null;
+    C.drawCards(C.handSize(s) - s.hand.length);
+    C.evaluate(s);
+    s.stats.peakPrestige = Math.max(s.stats.peakPrestige, s.prestige);
+    C.save();
+    C.checkAch();
+    return s;
+  };
+
+  /* 시즌 충전(별의 수정) */
+  C.useCharge = function () {
+    const st = C.st;
+    if (!st || st.relics.indexOf('r_crystal') < 0 || st.charge <= 0) return { ok: false };
+    st.charge--;
+    st.res.gold += 10; st.res.grain += 4; st.res.wood += 4; st.res.iron += 4;
+    C.log('별의 수정이 빛났습니다. 금화 +10, 자원 +4씩', 'good');
+    C.evaluate(st); C.save();
+    return { ok: true };
+  };
+
+  C.prestigeTarget = function (st) {
+    st = st || C.st;
+    return 95 + C.ASC[st.asc].goal;
+  };
+
+  /* ---------- 완주 ---------- */
+  C.finishRun = function () {
+    const st = C.st;
+    if (st.finished) return st.result;
+    st.finished = true;
+    const target = C.prestigeTarget(st);
+    const victory = st.prestige >= target;
+    st.victory = victory;
+    st.phase = 'over';
+    st.result = {
+      victory: victory, prestige: st.prestige, target: target,
+      turn: st.turn, leader: st.leader, asc: st.asc, mode: st.mode,
+      stats: st.stats, endless: st.endless,
+      relics: st.relics.length, buildings: (st.eco || C.evaluate(st)).buildings
+    };
+    const m = C.meta;
+    m.games++;
+    if (victory) {
+      m.wins++;
+      m.leadersWon[st.leader] = (m.leadersWon[st.leader] || 0) + 1;
+      m.ascWon[st.asc] = (m.ascWon[st.asc] || 0) + 1;
+      if (st.mode === 'daily') {
+        const d = C.todayKey();
+        m.dailyBest[d] = Math.max(m.dailyBest[d] || 0, st.prestige);
+      }
+    }
+    m.bestPrestige = Math.max(m.bestPrestige || 0, st.prestige);
+    m.cardsPlayed = (m.cardsPlayed || 0) + st.stats.cardsPlayed;
+    m.buildingsBuilt = (m.buildingsBuilt || 0) + st.stats.built;
+    C.saveMeta();
+    C.checkAch(true);
+    C.clearSave();
+    return st.result;
+  };
+
+  C.continueEndless = function () {
+    const st = C.st;
+    st.endless = true;
+    st.finished = false;
+    st.victory = false;
+    st.phase = 'play';
+    st.turn = 21;
+    st.crisis = Object.assign({}, C.SEASON[0].crisis);
+    st.crisisPower = C.ASC[st.asc].crisis;
+    st.goal = C.rollGoal(st, 0);
+    st.seasonFirstUsed = false;
+    st.seasonStartPrestige = st.prestige;
+    C.evaluate(st);
+    C.save();
+    return st;
+  };
+
+  /* ---------- 업적 ---------- */
+  C.checkAch = function (final) {
+    const st = C.st;
+    if (!st) return [];
+    const m = C.meta;
+    const eco = st.eco || C.evaluate(st);
+    const got = [];
+    const unlock = (id) => {
+      if (m.ach.indexOf(id) < 0) { m.ach.push(id); got.push(id); }
+    };
+    if (st.finished) unlock('a_first');
+    if (st.victory) {
+      unlock('a_win');
+      if (st.mode === 'daily') unlock('a_daily');
+      if (st.stats.famineCount === 0) unlock('a_nofamine');
+      const lw = Object.keys(m.leadersWon).filter(k => k);
+      if (lw.length >= 4) unlock('a_leaders');
+      if (st.asc >= 1) unlock('a_asc1');
+      if (st.asc >= 3) unlock('a_asc3');
+      if (st.asc >= 5) unlock('a_asc5');
+    }
+    if (st.stats.peakPrestige >= 150 || st.prestige >= 150) unlock('a_p150');
+    if (st.stats.peakPrestige >= 250 || st.prestige >= 250) unlock('a_p250');
+    if (eco.buildings >= 12) unlock('a_b12');
+    if (eco.buildings >= 20) unlock('a_b20');
+    if (eco.buildings >= 28) unlock('a_b28');
+    const t3 = eco.consumers.filter(c => c.tier >= 3).length;
+    if (t3 >= 1) unlock('a_t3_1');
+    if (st.stats.tier3Best >= 3) unlock('a_t3_3');
+    if (st.stats.tier3Best >= 5) unlock('a_t3_5');
+    if (st.relics.length >= 5) unlock('a_r5');
+    if (st.relics.length >= 10) unlock('a_r10');
+    if (st.relics.length >= 20) unlock('a_r20');
+    if (st.stats.routes >= 3) unlock('a_routes');
+    if (st.stats.reclaimed >= 3) unlock('a_reclaim');
+    if ((m.cardsPlayed || 0) + st.stats.cardsPlayed >= 100) unlock('a_cards100');
+    if (st.stats.maxTurnBuilds >= 3) unlock('a_turn3');
+    if (st.endless && st.turn > 30) unlock('a_endless');
+    if (got.length) C.saveMeta();
+    return got;
+  };
+})(window.CAH);

@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#16241c">
+<title>크라운 앤 헥스 — 헥스 영지 개척 로그라이트</title>
+<link rel="stylesheet" href="src/style.css">
+</head>
+<body data-screen="title">
+<div id="app">
+
+  <!-- ===================== 타이틀 ===================== -->
+  <section id="scr-title" class="screen">
+    <div class="titleBg"></div>
+    <div class="titleVignette"></div>
+    <div class="titleInner">
+      <div class="logo">
+        <div class="logoKicker">12월 2일 · 매일 신작</div>
+        <h1>크라운 앤 헥스</h1>
+        <p class="logoSub">헥스 영지를 개척하고, 공급망으로 왕국을 세우세요</p>
+      </div>
+      <div class="titleBtns">
+        <button id="btn-new" class="btn primary big">새 왕국</button>
+        <button id="btn-resume" class="btn big resume hidden">이어하기<span id="resumeInfo"></span></button>
+        <div class="row3">
+          <button id="btn-daily" class="btn">오늘의 왕국</button>
+          <button id="btn-codex" class="btn">도감</button>
+          <button id="btn-ach" class="btn">업적</button>
+        </div>
+      </div>
+      <div class="titleFoot">
+        <span id="metaLine"></span>
+        <span id="verLine"></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== 게임 ===================== -->
+  <section id="scr-game" class="screen hidden">
+    <header id="hud">
+      <div class="hudTop">
+        <div class="pill prestige" id="hudPrestige" title="명성">
+          <img alt=""><b>0</b>
+        </div>
+        <div class="pill season" id="hudSeason">
+          <img alt=""><span class="sname">봄</span><span class="turn">1 / 20</span>
+        </div>
+        <div class="grow"></div>
+        <button class="iconBtn" id="btn-sound" title="소리">♪</button>
+        <button class="iconBtn" id="btn-menu" title="메뉴">☰</button>
+      </div>
+      <div class="resRow" id="resRow"></div>
+    </header>
+
+    <div class="statusStrip" id="statusStrip">
+      <div class="goalMini" id="goalMini">
+        <span class="lbl">목표</span>
+        <b id="goalMiniText">-</b>
+        <span class="prog" id="goalMiniProg">0/0</span>
+        <div class="bar mini"><i id="goalMiniBar"></i></div>
+      </div>
+      <button class="crisisChip" id="crisisChip">
+        <span class="dot"></span><b id="crisisMiniName">-</b>
+      </button>
+    </div>
+
+    <div id="stage">
+      <aside id="panelLeft" class="panel">
+        <h3>왕국 연대기</h3>
+        <div id="logList" class="logList"></div>
+        <div class="deckInfo" id="deckInfo"></div>
+      </aside>
+      <div id="boardWrap">
+        <canvas id="board"></canvas>
+        <div id="fxLayer"></div>
+      </div>
+      <aside id="panelRight" class="panel">
+        <div class="cardPanel">
+          <div class="panelHead"><span>계절 목표</span><span id="goalProg">0/0</span></div>
+          <div class="goalText" id="goalText">-</div>
+          <div class="bar"><i id="goalBar"></i></div>
+          <div class="goalReward">달성 시 금화 +12 · 목재 +4 · 명성 +5</div>
+        </div>
+        <div class="cardPanel crisis">
+          <div class="panelHead"><span>계절 위기</span><b id="crisisName">-</b></div>
+          <p id="crisisText"></p>
+          <p class="counter" id="crisisCounter"></p>
+        </div>
+        <div class="cardPanel">
+          <div class="panelHead"><span>왕실 유물</span><span id="relicCount">1</span></div>
+          <div id="relicList" class="relicList"></div>
+        </div>
+        <button id="btn-charge" class="btn small hidden">별의 수정 사용</button>
+      </aside>
+    </div>
+
+    <div id="mobileInfo">
+      <div class="miRow">
+        <span class="miLabel">유물</span>
+        <div id="mobileRelics" class="relicList"></div>
+        <span class="miDeck" id="mobileDeck">덱 -</span>
+      </div>
+      <div class="miIncome" id="mobileIncome"></div>
+      <div class="miCrisis" id="mobileCrisis"></div>
+      <div class="miLog" id="mobileLog">-</div>
+    </div>
+
+    <div id="bottom">
+      <div id="previewBar" class="previewBar hidden"></div>
+      <div id="handWrap"><div id="hand" class="hand"></div></div>
+      <div id="bottomActions">
+        <button id="btn-cancel" class="btn ghost hidden">취소</button>
+        <button id="btn-end" class="btn primary endBtn">턴 종료</button>
+      </div>
+    </div>
+  </section>
+
+  <div id="toastWrap" class="toastWrap"></div>
+  <div id="modalRoot"></div>
+</div>
+
+<script src="src/data.js"></script>
+<script src="src/board.js"></script>
+<script src="src/engine.js"></script>
+<script src="src/audio.js"></script>
+<script src="src/render.js"></script>
+<script src="src/ui.js"></script>
+</body>
+</html>

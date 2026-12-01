@@ -1,0 +1,285 @@
+/* ============================================================
+   크라운 앤 헥스 — 데이터 (지형·건물·카드·유물·지도자·계절·업적)
+   ============================================================ */
+window.CAH = window.CAH || {};
+
+(function (C) {
+  'use strict';
+
+  C.VERSION = '1.0.0';
+  C.RADIUS = 3;
+
+  C.TERRAIN = {
+    meadow:   { name: '초원', sprite: 't_meadow',   color: '#7fb356', note: '농장·풍차에 알맞은 기름진 땅' },
+    forest:   { name: '숲',   sprite: 't_forest',   color: '#3f7a48', note: '벌목장이 목재를 캐는 울창한 숲' },
+    mountain: { name: '산맥', sprite: 't_mountain', color: '#8d8f96', note: '광산·채석장이 파고드는 험준한 산' },
+    river:    { name: '강',   sprite: 't_river',    color: '#4d92c8', note: '농장 산출이 늘어나는 물길' },
+    vein:     { name: '광맥', sprite: 't_vein',     color: '#b98b3c', note: '광산 산출이 늘어나는 금빛 광맥' },
+    ruins:    { name: '폐허', sprite: 't_ruins',    color: '#9a9184', note: '개간하면 초원이 되는 옛터' }
+  };
+
+  /* 건물: kind = capital | producer | consumer */
+  C.BUILD = {
+    capital: {
+      name: '왕성', sprite: 'b_capital', kind: 'capital',
+      desc: '왕국의 심장. 매 턴 금화 3과 명성 1을 냅니다.',
+      out: { gold: 3, prestige: 1 }, terrain: ['meadow'], cost: {}
+    },
+    farm: {
+      name: '농장', sprite: 'b_farm', kind: 'producer', res: 'grain', base: 2,
+      terrain: ['meadow'], terrainBonus: {}, riverAdj: 1,
+      desc: '식량을 기릅니다. 강과 맞닿으면 +1.',
+      cost: { gold: 5 }
+    },
+    windmill: {
+      name: '풍차', sprite: 'b_windmill', kind: 'producer', res: 'grain', base: 2,
+      terrain: ['meadow', 'forest', 'ruins'], terrainBonus: { meadow: 1 },
+      desc: '어디에나 서는 곡물 풍차. 초원에 세우면 +1.',
+      cost: { gold: 6, wood: 2 }
+    },
+    lumber: {
+      name: '벌목장', sprite: 'b_lumber', kind: 'producer', res: 'wood', base: 2,
+      terrain: ['forest'], terrainBonus: { forest: 1 },
+      desc: '목재를 캡니다. 숲에서 +1.',
+      cost: { gold: 6 }
+    },
+    mine: {
+      name: '광산', sprite: 'b_mine', kind: 'producer', res: 'iron', base: 2,
+      terrain: ['mountain', 'vein'], terrainBonus: { vein: 1 },
+      desc: '철재를 캅니다. 광맥에서 +1.',
+      cost: { gold: 7, wood: 2 }
+    },
+    quarry: {
+      name: '채석장', sprite: 'b_quarry', kind: 'producer', res: 'iron', base: 2,
+      terrain: ['mountain'], terrainBonus: { mountain: 1 },
+      desc: '산맥에서 철재를 캐는 작은 채석장.',
+      cost: { gold: 5, wood: 2 }
+    },
+    village: {
+      name: '마을', sprite: 'b_village', kind: 'consumer', need: 'grain',
+      out: { gold: 2, prestige: 1 },
+      desc: '식량 공급로에 붙으면 금화와 명성을 냅니다.',
+      cost: { gold: 6, wood: 2 }
+    },
+    chapel: {
+      name: '예배당', sprite: 'b_chapel', kind: 'consumer', need: 'grain',
+      out: { prestige: 2 },
+      desc: '식량 공급로에 붙으면 명성 2를 냅니다.',
+      cost: { gold: 8, wood: 3 }
+    },
+    market: {
+      name: '시장', sprite: 'b_market', kind: 'consumer', need: 'wood',
+      out: { gold: 3 },
+      desc: '목재 공급로에 붙으면 금화 3을 냅니다.',
+      cost: { gold: 7, wood: 2 }
+    },
+    forge: {
+      name: '대장간', sprite: 'b_forge', kind: 'consumer', need: 'iron',
+      out: { gold: 2, prestige: 1 },
+      desc: '철재 공급로에 붙으면 금화와 명성을 냅니다.',
+      cost: { gold: 8, wood: 3, iron: 2 }
+    },
+    keep: {
+      name: '성채', sprite: 'b_keep', kind: 'consumer', need: 'iron',
+      out: { prestige: 2 }, defense: 1,
+      desc: '철재 공급로에 붙으면 명성 2와 방어 1을 냅니다.',
+      cost: { gold: 10, wood: 4, iron: 4 }
+    },
+    mage: {
+      name: '마탑', sprite: 'b_mage', kind: 'consumer', need: 'wood',
+      out: { prestige: 2 },
+      desc: '목재 공급로에 붙으면 명성 2를 냅니다.',
+      cost: { gold: 12, wood: 3, iron: 3 }
+    },
+    granary: {
+      name: '곳간', sprite: 'b_granary', kind: 'consumer', need: 'grain',
+      out: { gold: 1 }, upkeep: -1,
+      desc: '식량 공급로에 붙으면 금화 1을 내고 식량 유지비를 1 줄입니다.',
+      cost: { gold: 6, wood: 2 }
+    },
+    trade: {
+      name: '교역소', sprite: 'b_trade', kind: 'consumer', need: 'wood',
+      out: { gold: 2 }, link2: true, unique: true,
+      desc: '목재 공급로에 붙으면 금화 2. 세워 두면 모든 소비 건물이 두 칸까지 연결됩니다.',
+      cost: { gold: 9, wood: 3 }
+    },
+    watch: {
+      name: '망루', sprite: 'b_watch', kind: 'consumer', need: 'iron',
+      out: { prestige: 1 }, defense: 1,
+      desc: '철재 공급로에 붙으면 명성 1과 방어 1을 냅니다.',
+      cost: { gold: 5, wood: 2, iron: 2 }
+    },
+    observatory: {
+      name: '천문대', sprite: 'b_observatory', kind: 'consumer', need: 'iron',
+      out: { prestige: 3 },
+      desc: '철재 공급로에 붙으면 명성 3을 냅니다.',
+      cost: { gold: 14, wood: 5, iron: 5 }
+    }
+  };
+
+  /* 카드 */
+  C.CARD = {};
+  const B = (id, build, rarity) => { C.CARD[id] = { id: id, type: 'building', build: build, name: C.BUILD[build].name, rarity: rarity || 'common' }; };
+  B('c_farm', 'farm');
+  B('c_windmill', 'windmill');
+  B('c_lumber', 'lumber');
+  B('c_mine', 'mine');
+  B('c_quarry', 'quarry');
+  B('c_village', 'village');
+  B('c_chapel', 'chapel');
+  B('c_market', 'market');
+  B('c_forge', 'forge', 'rare');
+  B('c_keep', 'keep', 'rare');
+  B('c_mage', 'mage', 'rare');
+  B('c_granary', 'granary');
+  B('c_trade', 'trade', 'rare');
+  B('c_watch', 'watch');
+  B('c_observatory', 'observatory', 'epic');
+  B('c_capital', 'capital', 'epic');
+
+  const D = (id, name, text, rarity, target) => {
+    C.CARD[id] = { id: id, type: 'decree', name: name, text: text, rarity: rarity || 'common', target: target || null };
+  };
+  D('d_harvest', '풍작', '식량 +10을 얻습니다.');
+  D('d_timber', '벌목 허가', '목재 +8을 얻습니다.');
+  D('d_prospect', '광맥 탐사', '철재 +6을 얻습니다.');
+  D('d_subsidy', '왕실 보조금', '금화 +14를 얻습니다.');
+  D('d_route', '교역로 개설', '소비 건물 하나를 골라 두 칸까지 연결되게 합니다.', 'rare', 'consumer');
+  D('d_patent', '승급 칙령', '소비 건물 하나에 왕실 인가를 내려 티어를 한 단계 올립니다.', 'rare', 'consumer');
+  D('d_reclaim', '개간', '폐허 하나를 초원으로 바꿉니다.', 'common', 'ruins');
+  D('d_settlers', '이주민 유치', '손패에 마을 카드 2장을 더합니다.');
+  D('d_festival', '축제', '명성 +8을 얻습니다. (금화 6 필요)', 'rare');
+  D('d_audit', '재무 감사', '금화 +8, 명성 +3을 얻습니다.');
+  D('d_artisan', '장인 초빙', '손패에 대장간 카드 1장을 더하고 철재 +2를 얻습니다.', 'rare');
+  D('d_smuggle', '밀수', '자원을 각각 +4 얻지만 명성 -3.', 'common');
+  D('d_muster', '징집', '손패에 망루 카드 1장을 더하고 금화 +4를 얻습니다.');
+  D('d_vision', '별빛 예언', '즉시 드래프트를 한 번 엽니다.', 'rare');
+  D('d_reliquary', '유물 감정', '아직 없는 유물 하나를 즉시 얻습니다.', 'epic');
+  D('d_junk', '부패한 장부', '아무 효과도 없습니다. 손에 들고 턴을 마치면 금화 1을 잃습니다.');
+  C.CARD.d_festival.cost = { gold: 6 };
+
+  C.CARD_LIST = Object.keys(C.CARD);
+
+  /* 유물 */
+  C.RELIC = {
+    r_crown:     { name: '왕관 조각', icon: 'r_crown', rarity: 'rare', text: '즉시 명성 +6, 매 턴 명성 +1.', fx: { prestige: 1, onGet: { prestige: 6 } } },
+    r_banner:    { name: '개척의 깃발', icon: 'r_banner', rarity: 'rare', text: '매 계절 첫 건설의 비용이 절반이 됩니다.', fx: { seasonFirstHalf: true } },
+    r_seal:      { name: '상단 인장', icon: 'r_seal', rarity: 'epic', text: '모든 소비 건물이 두 칸 떨어진 생산 건물과 연결됩니다.', fx: { link2: true } },
+    r_anvil:     { name: '불꽃 모루', icon: 'r_anvil', rarity: 'rare', text: '대장간 하나마다 금화 +1.', fx: { perBuild: { forge: { gold: 1 } } } },
+    r_crystal:   { name: '별의 수정', icon: 'r_crystal', rarity: 'epic', text: '계절마다 한 번, 금화 +10과 자원 +4를 얻습니다.', fx: { seasonCharge: true } },
+    r_scales:    { name: '황금 저울', icon: 'r_scales', rarity: 'rare', text: '시장 산출 +50%.', fx: { buildMult: { market: 1.5 } } },
+    r_moss:      { name: '이끼 낀 돌', icon: 'r_moss', rarity: 'common', text: '숲 타일에 짓는 건물의 목재 비용 -1.', fx: { terrainCost: { forest: { wood: -1 } } } },
+    r_compass:   { name: '나침반', icon: 'r_compass', rarity: 'epic', text: '모든 생산 건물의 산출 +1.', fx: { producerFlat: 1 } },
+    r_hourglass: { name: '모래시계', icon: 'r_hourglass', rarity: 'rare', text: '손패가 한 장 늘어납니다. (최대 6장)', fx: { handSize: 1 } },
+    r_ring:      { name: '봉인 반지', icon: 'r_ring', rarity: 'common', text: '계절 위기의 강도가 1 약해집니다.', fx: { crisisReduce: 1 } },
+    r_quill:     { name: '깃펜', icon: 'r_quill', rarity: 'rare', text: '드래프트 선택지가 하나 늘어납니다.', fx: { draftSize: 1 } },
+    r_lantern:   { name: '등불', icon: 'r_lantern', rarity: 'common', text: '매 턴 금화 +2.', fx: { gold: 2 } },
+    r_key:       { name: '황금 열쇠', icon: 'r_key', rarity: 'common', text: '폐허에 짓는 건물의 비용이 절반이 됩니다.', fx: { ruinsHalf: true } },
+    r_feather:   { name: '붉은 깃털', icon: 'r_feather', rarity: 'epic', text: '소비 건물의 연결 수를 하나 더 세어 줍니다.', fx: { linkBonus: 1 } },
+    r_orb:       { name: '수정구', icon: 'r_orb', rarity: 'rare', text: '드래프트를 한 번 다시 돌릴 수 있습니다.', fx: { draftReroll: 1 } },
+    r_hammer:    { name: '전쟁 망치', icon: 'r_hammer', rarity: 'common', text: '방어 +2.', fx: { defense: 2 } },
+    r_bell:      { name: '은빛 종', icon: 'r_bell', rarity: 'rare', text: '계절 목표를 달성하면 보상이 커집니다. (금화 +8)', fx: { goalBonusGold: 8 } },
+    r_map:       { name: '고지도', icon: 'r_map', rarity: 'rare', text: '계절이 바뀔 때마다 폐허 하나가 초원이 됩니다.', fx: { seasonReclaim: true } },
+    r_coin:      { name: '고대 주화', icon: 'r_coin', rarity: 'common', text: '즉시 금화 +25.', fx: { onGet: { gold: 25 } } },
+    r_acorn:     { name: '도토리', icon: 'r_acorn', rarity: 'common', text: '숲 두 곳마다 목재 +1.', fx: { perTerrain: { forest: { wood: 0.5 } } } }
+  };
+
+  /* 지도자 */
+  C.LEADER = {
+    pioneer: {
+      name: '개척왕 아르덴', short: '개척왕', portrait: 'l_pioneer', relic: 'r_banner',
+      start: { gold: 30, wood: 8, iron: 4, grain: 6 },
+      perks: { farmCost: 1 },
+      desc: '새 땅을 밟는 젊은 왕. 농장 값이 1 싸고 목재를 넉넉히 들고 시작합니다.',
+      deck: ['c_farm', 'd_reclaim']
+    },
+    merchant: {
+      name: '상인길드장 미라', short: '길드장', portrait: 'l_merchant', relic: 'r_seal',
+      start: { gold: 42, wood: 10, iron: 4, grain: 6 },
+      perks: { buildMult: { market: 1.5, village: 1.5 }, gold: 3 },
+      desc: '금화 45로 시작하고 마을·시장 산출이 50% 늘어납니다. 교역로가 처음부터 열려 있습니다.',
+      deck: ['c_market', 'd_route']
+    },
+    smith: {
+      name: '대장장이 그로운', short: '대장장이', portrait: 'l_smith', relic: 'r_anvil',
+      start: { gold: 28, wood: 9, iron: 10, grain: 6 },
+      perks: { producerFlatBuild: { mine: 1 }, buildMult: { forge: 1.5 }, iron: 2 },
+      desc: '철재 10을 들고 시작합니다. 광산 +1, 대장간 산출 50%.',
+      deck: ['c_forge', 'd_artisan']
+    },
+    mage: {
+      name: '왕실마도사 셀린', short: '마도사', portrait: 'l_mage', relic: 'r_crystal',
+      start: { gold: 32, wood: 9, iron: 7, grain: 6 },
+      perks: { buildMult: { mage: 2, observatory: 1.5 } },
+      desc: '마탑 산출이 두 배입니다. 별의 수정으로 계절마다 자원을 보충합니다.',
+      deck: ['c_mage', 'd_vision']
+    }
+  };
+
+  /* 계절 */
+  C.SEASON = [
+    { id: 0, name: '봄', icon: 's_spring', tint: '#8fc06a',
+      crisis: { id: 'drought', name: '가뭄', text: '농장과 풍차의 식량 산출이 1 줄어듭니다.', counter: '강가 농장은 가뭄을 견딥니다' } },
+    { id: 1, name: '여름', icon: 's_summer', tint: '#e8b84b',
+      crisis: { id: 'bandit', name: '산적', text: '매 턴 금화 3을 잃습니다. 방어 1마다 2씩 줄어듭니다.', counter: '성채·망루로 방어를 올리세요' } },
+    { id: 2, name: '가을', icon: 's_autumn', tint: '#d98b45',
+      crisis: { id: 'plague', name: '역병', text: '모든 소비 건물의 산출이 25% 줄어듭니다. 예배당 하나마다 10%p 회복합니다.', counter: '예배당을 세워 역병을 누르세요' } },
+    { id: 3, name: '겨울', icon: 's_winter', tint: '#8fb7d9',
+      crisis: { id: 'frost', name: '한파', text: '식량 유지비가 2 늘어납니다. 곳간 하나마다 1씩 줄어듭니다.', counter: '곳간과 농장으로 식량을 비축하세요' } }
+  ];
+
+  /* 계절 목표 */
+  C.GOAL_POOL = [
+    { kind: 'prestigeGain', text: '이번 계절 명성 +%n', base: 7, step: 5 },
+    { kind: 'buildings', text: '건물 %n채 세우기', base: 4, step: 3 },
+    { kind: 'tier2', text: '번영 이상 %n곳', base: 1, step: 1 },
+    { kind: 'gold', text: '금화 %n 보유', base: 22, step: 7 },
+    { kind: 'links', text: '공급망 %n개 잇기', base: 3, step: 2 }
+  ];
+
+  /* 승천(난이도) */
+  C.ASC = [
+    { no: 0, name: '평화로운 개척', desc: '기본 규칙으로 왕국을 세웁니다.', goal: 0, crisis: 0, start: 0, junk: 0 },
+    { no: 1, name: '흉년', desc: '시작 금화 -5, 목표 명성 +12.', goal: 12, crisis: 0, start: 5, junk: 0 },
+    { no: 2, name: '마른 땅', desc: '목표 +24, 계절 위기 강도 +1.', goal: 24, crisis: 1, start: 5, junk: 0 },
+    { no: 3, name: '가난한 왕국', desc: '시작 자원 -20%, 목표 +36, 위기 +1.', goal: 36, crisis: 1, start: 10, junk: 0 },
+    { no: 4, name: '부패한 장부', desc: '목표 +48, 위기 +2, 덱에 쓸모없는 장부 2장.', goal: 48, crisis: 2, start: 10, junk: 2 },
+    { no: 5, name: '몰락의 왕관', desc: '목표 +60, 위기 +2, 시작 자원 -30%.', goal: 60, crisis: 2, start: 14, junk: 2 }
+  ];
+
+  /* 업적 */
+  C.ACH = [
+    { id: 'a_first', name: '첫 왕관', text: '처음으로 캠페인을 완주했습니다.' },
+    { id: 'a_win', name: '왕좌에 오르다', text: '명성 목표를 넘겨 왕관을 얻었습니다.' },
+    { id: 'a_p150', name: '빛나는 왕국', text: '한 판에서 명성 150을 넘겼습니다.' },
+    { id: 'a_p250', name: '전설의 왕국', text: '한 판에서 명성 250을 넘겼습니다.' },
+    { id: 'a_b12', name: '작은 마을', text: '건물 12채를 세웠습니다.' },
+    { id: 'a_b20', name: '번성하는 영지', text: '건물 20채를 세웠습니다.' },
+    { id: 'a_b28', name: '가득 찬 보드', text: '건물 28채를 세웠습니다.' },
+    { id: 'a_t3_1', name: '황금기', text: '황금기 공급망을 처음 만들었습니다.' },
+    { id: 'a_t3_3', name: '세 갈래 황금', text: '한 판에서 황금기 3곳을 만들었습니다.' },
+    { id: 'a_t3_5', name: '황금의 나라', text: '한 판에서 황금기 5곳을 만들었습니다.' },
+    { id: 'a_r5', name: '수집가', text: '유물 5개를 모았습니다.' },
+    { id: 'a_r10', name: '보물 사냥꾼', text: '유물 10개를 모았습니다.' },
+    { id: 'a_r20', name: '왕실 보관소', text: '유물 20개를 모두 모았습니다.' },
+    { id: 'a_leaders', name: '네 명의 통치자', text: '지도자 네 명으로 각각 승리했습니다.' },
+    { id: 'a_asc1', name: '흉년을 넘어', text: '승천 1에서 왕관을 얻었습니다.' },
+    { id: 'a_asc3', name: '마른 땅의 왕', text: '승천 3에서 왕관을 얻었습니다.' },
+    { id: 'a_asc5', name: '몰락의 왕관', text: '승천 5에서 왕관을 얻었습니다.' },
+    { id: 'a_daily', name: '오늘의 왕국', text: '오늘의 왕국을 완주했습니다.' },
+    { id: 'a_nofamine', name: '풍요로운 겨울', text: '한 번도 궁핍에 빠지지 않고 완주했습니다.' },
+    { id: 'a_routes', name: '길을 내다', text: '교역로를 3곳에 냈습니다.' },
+    { id: 'a_reclaim', name: '폐허를 밟고', text: '폐허 3곳을 개간했습니다.' },
+    { id: 'a_cards100', name: '백 장의 칙령', text: '카드를 100장 사용했습니다.' },
+    { id: 'a_turn3', name: '한 턴 세 채', text: '한 턴에 건물 3채를 세웠습니다.' },
+    { id: 'a_endless', name: '끝없는 개척', text: '무한 개척에서 30턴을 넘겼습니다.' }
+  ];
+
+  /* 통계 기본값 */
+  C.META_DEFAULT = {
+    v: 1, games: 0, wins: 0, bestPrestige: 0, bestTurn: 0,
+    leadersWon: {}, ascWon: {}, relicsSeen: [], ach: [],
+    dailyBest: {}, cardsPlayed: 0, buildingsBuilt: 0,
+    sound: true
+  };
+})(window.CAH);

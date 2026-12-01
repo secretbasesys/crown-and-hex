@@ -1,0 +1,1081 @@
+/* ============================================================
+   크라운 앤 헥스 — 화면 (UI)
+   ============================================================ */
+(function (C) {
+  'use strict';
+  const A = C.Audio;
+  const UI = {};
+  C.UI = UI;
+
+  const $ = (s, root) => (root || document).querySelector(s);
+  const $$ = (s, root) => Array.prototype.slice.call((root || document).querySelectorAll(s));
+  const assetUrl = (n) => (C.assetMap && C.assetMap[n]) || ('assets/' + n + '.webp');
+  const wait = (ms) => new Promise(r => setTimeout(r, ms));
+  const fmt = (n) => (n || 0).toLocaleString('ko-KR');
+  const RES = ['grain', 'wood', 'iron', 'gold'];
+  const RES_NAME = { grain: '식량', wood: '목재', iron: '철재', gold: '금화' };
+
+  function el(tag, cls, html) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (html != null) e.innerHTML = html;
+    return e;
+  }
+  function imgEl(name, cls) {
+    const i = document.createElement('img');
+    i.src = assetUrl(name);
+    i.alt = '';
+    if (cls) i.className = cls;
+    i.draggable = false;
+    return i;
+  }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  }
+
+  const DECREE_ART = {
+    d_harvest: 'i_grain', d_timber: 'i_wood', d_prospect: 'i_iron', d_subsidy: 'i_gold',
+    d_audit: 'i_gold', d_smuggle: 'k_supply', d_route: 'k_route', d_patent: 'k_patent',
+    d_reclaim: 'k_reclaim', d_settlers: 'b_village', d_festival: 'k_festival', d_artisan: 'b_forge',
+    d_muster: 'b_watch', d_vision: 'k_fate', d_reliquary: 'k_relic', d_junk: 'k_junk'
+  };
+  const DECREE_SUB = {
+    d_harvest: '식량 +10', d_timber: '목재 +8', d_prospect: '철재 +6', d_subsidy: '금화 +14',
+    d_audit: '금화8 · 명성3', d_smuggle: '자원+4 · 명성-3', d_route: '두 칸 연결', d_patent: '티어 +1',
+    d_reclaim: '폐허 → 초원', d_settlers: '마을 2장', d_festival: '명성 +8', d_artisan: '대장간 + 철재2',
+    d_muster: '망루 + 금화4', d_vision: '즉시 드래프트', d_reliquary: '유물 1개', d_junk: '효과 없음'
+  };
+  const SHORT_OUT = {
+    village: '식량 → 금화2·명성1', chapel: '식량 → 명성2', market: '목재 → 금화3',
+    forge: '철재 → 금화2·명성1', keep: '철재 → 명성2·방어', mage: '목재 → 명성2',
+    granary: '식량 → 금화1·유지-1', trade: '목재 → 금화2·교역', watch: '철재 → 명성1·방어',
+    observatory: '철재 → 명성3'
+  };
+
+  let toastN = 0;
+
+  /* ================= 부팅 ================= */
+  function boot() {
+    C.meta = C.loadMeta();
+    A.enabled = C.meta.sound !== false;
+    C.Render.preload();
+    bindGlobal();
+    refreshTitle();
+    setAppHeight();
+    window.addEventListener('resize', setAppHeight);
+    window.addEventListener('orientationchange', () => setTimeout(setAppHeight, 120));
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', setAppHeight);
+  }
+
+  function setAppHeight() {
+    const raw = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+    const vh = Math.max(320, Math.round(raw));
+    document.documentElement.style.setProperty('--appH', vh + 'px');
+    if (C.Render && C.Render.resize) C.Render.resize();
+  }
+
+  function bindGlobal() {
+    $('#btn-new').addEventListener('click', () => { A.sfx('click'); openLeaderModal({ mode: 'campaign' }); });
+    $('#btn-daily').addEventListener('click', () => { A.sfx('click'); openLeaderModal({ mode: 'daily' }); });
+    $('#btn-codex').addEventListener('click', () => { A.sfx('click'); openCodex(); });
+    $('#btn-ach').addEventListener('click', () => { A.sfx('click'); openAch(); });
+    $('#btn-resume').addEventListener('click', () => {
+      A.sfx('click');
+      if (C.resume()) enterGame(); else { refreshTitle(); toast('이어할 왕국이 없습니다', 'bad'); }
+    });
+    $('#btn-menu').addEventListener('click', openMenu);
+    $('#btn-sound').addEventListener('click', toggleSound);
+    $('#btn-end').addEventListener('click', onEndTurn);
+    $('#btn-cancel').addEventListener('click', () => {
+      C.cancelSelection(); renderAll(); A.sfx('click');
+    });
+    $('#crisisChip').addEventListener('click', showCrisisInfo);
+    $('#btn-charge').addEventListener('click', () => {
+      const r = C.useCharge();
+      if (r.ok) { A.sfx('reward'); toast('별의 수정: 금화 +10, 자원 +4씩', 'good'); renderAll(); }
+      else toast('이번 계절에는 이미 썼습니다', 'bad');
+    });
+    const board = $('#board');
+    board.addEventListener('pointerdown', onBoardTap);
+    board.addEventListener('contextmenu', e => e.preventDefault());
+    document.addEventListener('pointerdown', () => { if (C.st && A.enabled) A.startBgm(); }, { once: true });
+  }
+
+  /* ================= 타이틀 ================= */
+  function refreshTitle() {
+    C.meta = C.loadMeta();
+    const saved = C.hasSave();
+    const rb = $('#btn-resume');
+    if (saved) {
+      rb.classList.remove('hidden');
+      const s = C.SEASON[Math.floor((saved.turn - 1) / 5) % 4];
+      $('#resumeInfo').textContent = ' · ' + saved.turn + '턴 ' + s.name;
+    } else {
+      rb.classList.add('hidden');
+    }
+    const m = C.meta;
+    $('#metaLine').textContent = '왕국 ' + (m.games || 0) + '회 · 왕관 ' + (m.wins || 0) + '회 · 최고 명성 ' + fmt(m.bestPrestige || 0);
+    $('#verLine').textContent = 'v' + C.VERSION + ' · 오늘의 왕국 ' + C.todayKey().slice(5).replace('-', '.');
+    const db = (m.dailyBest || {})[C.todayKey()];
+    $('#btn-daily').textContent = db ? '오늘의 왕국 · 최고 ' + db : '오늘의 왕국';
+  }
+
+  function showScreen(name) {
+    document.body.dataset.screen = name;
+    $('#scr-title').classList.toggle('hidden', name !== 'title');
+    $('#scr-game').classList.toggle('hidden', name !== 'game');
+  }
+
+  /* ================= 지도자 선택 ================= */
+  function openLeaderModal(opts) {
+    opts = opts || {};
+    const mode = opts.mode || 'campaign';
+    const daily = mode === 'daily';
+    const todaySeed = C.hashSeed('daily-' + C.todayKey());
+    const dailyLeader = ['pioneer', 'merchant', 'smith', 'mage'][todaySeed % 4];
+    let sel = daily ? dailyLeader : (C.meta.lastLeader || 'pioneer');
+    let asc = Math.max(0, Math.min(5, C.meta.lastAsc || 0));
+
+    const root = openModal('<div class="sheetHead"></div>');
+    const sheet = $('.sheet', root);
+    sheet.innerHTML = '';
+
+    const head = el('div');
+    head.innerHTML = '<h2>' + (daily ? '오늘의 왕국' : '지도자를 고르세요') + '</h2>' +
+      '<p class="sub">' + (daily
+        ? '오늘의 시드로 왕국을 세웁니다. 같은 날에는 같은 지도가 펼쳐집니다.'
+        : '지도자마다 시작 자원과 유물, 전용 카드가 다릅니다.') + '</p>';
+    sheet.appendChild(head);
+
+    const grid = el('div', 'leaderGrid');
+    Object.keys(C.LEADER).forEach(id => {
+      const L = C.LEADER[id];
+      const card = el('button', 'leaderCard' + (id === sel ? ' sel' : ''));
+      card.dataset.leader = id;
+      card.appendChild(imgEl(L.portrait));
+      const info = el('div');
+      info.innerHTML = '<div class="lcName">' + esc(L.name) + '</div>' +
+        '<div class="lcTitle">' + esc(L.short) + ' · 유물 «' + esc(C.RELIC[L.relic].name) + '»</div>' +
+        '<div class="lcPerk">' + esc(L.desc) + '</div>';
+      card.appendChild(info);
+      if (daily && id !== dailyLeader) card.style.display = 'none';
+      card.addEventListener('click', () => {
+        if (daily) return;
+        sel = id; A.sfx('click');
+        $$('.leaderCard', sheet).forEach(c => c.classList.toggle('sel', c.dataset.leader === sel));
+      });
+      grid.appendChild(card);
+    });
+    sheet.appendChild(grid);
+
+    if (daily) {
+      const note = el('div', 'dailyNote');
+      const best = (C.meta.dailyBest || {})[C.todayKey()];
+      note.innerHTML = '오늘의 지도자 · <b>' + esc(C.LEADER[dailyLeader].name) + '</b><br>' +
+        '난이도는 승천 0으로 고정됩니다. ' + (best ? '오늘 최고 명성 <b>' + best + '</b>' : '아직 기록이 없습니다.') +
+        '<br>시드 ' + esc(C.todayKey().replace(/-/g, ''));
+      sheet.appendChild(note);
+    } else {
+      const ascRow = el('div', 'ascRow');
+      ascRow.innerHTML = '<span class="lbl">승천</span>' +
+        '<button class="ascBtn" data-a="-1">◀</button>' +
+        '<div style="flex:1"><b id="ascLabel"></b><p class="ascDesc" id="ascDesc"></p></div>' +
+        '<button class="ascBtn" data-a="1">▶</button>';
+      sheet.appendChild(ascRow);
+      const paint = () => {
+        const a = C.ASC[asc];
+        $('#ascLabel').textContent = a.no + ' · ' + a.name;
+        $('#ascDesc').textContent = a.desc;
+      };
+      ascRow.querySelectorAll('.ascBtn').forEach(b => b.addEventListener('click', () => {
+        asc = Math.max(0, Math.min(5, asc + (+b.dataset.a)));
+        A.sfx('click'); paint();
+      }));
+      paint();
+    }
+
+    const btns = el('div', 'sheetBtns');
+    const cancel = el('button', 'btn ghost', '취소');
+    cancel.addEventListener('click', closeModal);
+    const start = el('button', 'btn primary', daily ? '도전 시작' : '개척 시작');
+    start.addEventListener('click', () => {
+      C.meta.lastLeader = sel;
+      C.meta.lastAsc = asc;
+      C.saveMeta();
+      closeModal();
+      C.newRun({ leader: sel, asc: daily ? 0 : asc, mode: mode });
+      enterGame();
+      A.sfx('season');
+    });
+    btns.appendChild(cancel); btns.appendChild(start);
+    sheet.appendChild(btns);
+  }
+
+  /* ================= 게임 진입 ================= */
+  let ro = null;
+  function enterGame() {
+    showScreen('game');
+    C.Render.setup($('#board'), $('#fxLayer'));
+    if (ro) ro.disconnect();
+    if (window.ResizeObserver) {
+      ro = new ResizeObserver(() => { C.Render.resize(); });
+      ro.observe($('#boardWrap'));
+    }
+    setAppHeight();
+    paintSound();
+    renderAll();
+    if (C.st.phase === 'draft') openDraftModal();
+    else if (C.st.phase === 'season') openSeasonModal(C.st.seasonResult);
+    else if (C.st.phase === 'over') openResultModal();
+  }
+
+  /* ================= 전체 렌더 ================= */
+  function renderAll() {
+    const st = C.st;
+    if (!st) return;
+    const eco = C.evaluate(st);
+    const season = C.SEASON[Math.floor((st.turn - 1) / 5) % 4];
+
+    const pImg = $('#hudPrestige img');
+    if (!pImg.getAttribute('src')) pImg.src = assetUrl('i_prestige');
+    $('#hudPrestige b').textContent = fmt(st.prestige);
+    const sImg = $('#hudSeason img');
+    sImg.src = assetUrl(season.icon);
+    $('#hudSeason .sname').textContent = season.name;
+    $('#hudSeason .turn').textContent = st.endless ? ('무한 ' + st.turn + '턴') : (st.turn + ' / 20');
+
+    /* 자원 */
+    const row = $('#resRow'); row.innerHTML = '';
+    const delta = {
+      grain: eco.inc.grain - eco.upkeep,
+      wood: eco.inc.wood, iron: eco.inc.iron, gold: eco.inc.gold
+    };
+    RES.forEach(r => {
+      const chip = el('div', 'resChip');
+      chip.appendChild(imgEl('i_' + r));
+      const val = el('b', null, fmt(st.res[r]));
+      chip.appendChild(val);
+      const d = delta[r] || 0;
+      const di = el('i', d > 0 ? '' : (d < 0 ? 'minus' : 'zero'), (d > 0 ? '+' : '') + d);
+      chip.appendChild(di);
+      chip.title = RES_NAME[r] + ' ' + st.res[r] + ' (턴당 ' + (d > 0 ? '+' : '') + d + ')';
+      row.appendChild(chip);
+    });
+
+    /* 목표 */
+    const v = C.goalValue(st, st.goal);
+    const met = v >= st.goal.target;
+    const pct = Math.min(100, Math.round(100 * v / st.goal.target));
+    $('#goalMiniText').textContent = st.goal.text;
+    $('#goalMiniProg').textContent = Math.min(v, 999) + '/' + st.goal.target;
+    $('#goalMiniBar').style.width = pct + '%';
+    $('#goalMini').classList = 'goalMini' + (met ? ' met' : '');
+    $('#goalProg').textContent = Math.min(v, 999) + ' / ' + st.goal.target;
+    $('#goalText').textContent = st.goal.text;
+    $('#goalBar').style.width = pct + '%';
+
+    /* 위기 */
+    $('#crisisMiniName').textContent = st.crisis ? st.crisis.name : '-';
+    $('#crisisName').textContent = st.crisis ? st.crisis.name : '-';
+    $('#crisisText').textContent = st.crisis ? st.crisis.text : '';
+    $('#crisisCounter').textContent = st.crisis ? ('대비: ' + st.crisis.counter) : '';
+
+    /* 유물 */
+    const rl = $('#relicList'); rl.innerHTML = '';
+    $('#relicCount').textContent = st.relics.length;
+    st.relics.forEach(id => {
+      const im = imgEl(C.RELIC[id].icon);
+      im.title = C.RELIC[id].name;
+      im.addEventListener('click', () => openRelic(id));
+      rl.appendChild(im);
+    });
+    const chargeBtn = $('#btn-charge');
+    if (st.relics.indexOf('r_crystal') >= 0) {
+      chargeBtn.classList.remove('hidden');
+      chargeBtn.disabled = st.charge <= 0;
+      chargeBtn.textContent = st.charge > 0 ? '별의 수정 사용' : '별의 수정 (이번 계절 사용함)';
+    } else chargeBtn.classList.add('hidden');
+
+    /* 연대기 */
+    const ll = $('#logList'); ll.innerHTML = '';
+    st.log.slice(-24).reverse().forEach(item => {
+      const row2 = el('div', 'logItem ' + item.kind);
+      row2.innerHTML = '<span class="t">' + item.t + '</span><span class="x">' + esc(item.text) + '</span>';
+      ll.appendChild(row2);
+    });
+    $('#deckInfo').textContent = '덱 ' + st.deck.length + ' · 버린 패 ' + st.discard.length + ' · 손패 ' + st.hand.length + '/' + C.handSize(st);
+    const mr = $('#mobileRelics'); mr.innerHTML = '';
+    st.relics.forEach(id => {
+      const im = imgEl(C.RELIC[id].icon);
+      im.title = C.RELIC[id].name;
+      im.addEventListener('click', () => openRelic(id));
+      mr.appendChild(im);
+    });
+    $('#mobileDeck').textContent = '덱 ' + (st.deck.length + st.discard.length) + ' · 손패 ' + st.hand.length + '/' + C.handSize(st);
+    const g = delta.grain;
+    $('#mobileIncome').innerHTML = '턴마다 금화 ' + signed(eco.inc.gold) + ' · 명성 ' + signed(eco.prestige) +
+      ' · 식량 <span class="' + (g < 0 ? 'bad' : '') + '">' + signed(g) + '</span>' +
+      ' (유지 -' + eco.upkeep + ')';
+    if (st.crisis) {
+      $('#mobileCrisis').innerHTML = '<b>' + esc(st.crisis.name) + '</b> ' + esc(st.crisis.text) +
+        ' <span class="ct">대비: ' + esc(st.crisis.counter) + '</span>';
+    }
+    const ml = $('#mobileLog'); ml.innerHTML = '';
+    st.log.slice(-14).reverse().forEach(item => {
+      ml.appendChild(el('div', 'logItem ' + item.kind, '<span class="t">' + item.t + '</span><span class="x">' + esc(item.text) + '</span>'));
+    });
+
+    renderHand();
+    paintSound();
+
+    const endBtn = $('#btn-end');
+    endBtn.disabled = st.phase !== 'play';
+    endBtn.textContent = st.phase === 'play' ? '턴 종료' : (st.phase === 'draft' ? '보상 선택 중' : st.phase === 'season' ? '계절 정산' : '정산 중');
+
+    $('#btn-cancel').classList.toggle('hidden', !(st.sel || st.target));
+    updatePreviewBar();
+    syncHint();
+  }
+
+  function renderHand() {
+    const st = C.st;
+    const hand = $('#hand');
+    hand.innerHTML = '';
+    const selIdx = st.sel ? st.sel.i : (st.target ? st.target.i : -1);
+    st.hand.forEach((id, i) => {
+      const card = C.CARD[id];
+      if (!card) return;
+      const isB = card.type === 'building';
+      const art = isB ? C.BUILD[card.build].sprite : (DECREE_ART[id] || 'k_supply');
+      const cost = isB ? C.costOf(st, card.build, { t: 'meadow' }) : (card.cost || null);
+      const afford = !cost || C.canAfford(st, cost);
+      const c = el('button', 'card' + (i === selIdx ? ' sel' : '') + (afford ? '' : ' broke'));
+      c.dataset.i = i;
+
+      const badge = el('span', 'cost' + (cost ? '' : ' free'));
+      if (cost && cost.gold) {
+        badge.appendChild(imgEl('i_gold'));
+        badge.appendChild(document.createTextNode(cost.gold));
+      } else if (cost) {
+        badge.textContent = '무료';
+      } else {
+        badge.textContent = '무료';
+      }
+      c.appendChild(badge);
+
+      const artWrap = el('div', 'art');
+      artWrap.appendChild(imgEl(art));
+      c.appendChild(artWrap);
+      c.appendChild(el('div', 'nm', esc(card.name)));
+      c.appendChild(el('div', 'sub', esc(isB ? (SHORT_OUT[card.build] || shortBuild(card.build)) : (DECREE_SUB[id] || ''))));
+
+      if (cost && (cost.wood || cost.iron)) {
+        const mats = [];
+        if (cost.wood) mats.push('목' + cost.wood);
+        if (cost.iron) mats.push('철' + cost.iron);
+        c.appendChild(el('span', 'mat', mats.join(' ')));
+      }
+      c.addEventListener('click', () => onCardTap(i));
+      hand.appendChild(c);
+    });
+  }
+
+  function shortBuild(t) {
+    const d = C.BUILD[t];
+    if (t === 'capital') return '금화3 · 명성1';
+    if (d.kind === 'producer') return RES_NAME[d.res] + ' +' + d.base;
+    return SHORT_OUT[t] || '';
+  }
+
+  function updatePreviewBar() {
+    const st = C.st;
+    const bar = $('#previewBar');
+    if (!st) { bar.classList.add('hidden'); bar.innerHTML = ''; return; }
+    if (!st.preview) {
+      if (!st.sel && !st.target) { bar.classList.add('hidden'); bar.innerHTML = ''; return; }
+      bar.innerHTML = '';
+      const card = st.sel ? C.CARD[st.hand[st.sel.i]] : C.CARD[st.hand[st.target.i]];
+      bar.appendChild(el('div', 'pvName', esc(card ? card.name : '')));
+      bar.appendChild(el('div', 'pvHint', esc(pendingHint || '땅을 탭하세요')));
+      const btns0 = el('div', 'pvBtns');
+      const c0 = el('button', 'btn small ghost', '취소');
+      c0.addEventListener('click', (e) => { e.stopPropagation(); C.cancelSelection(); renderAll(); });
+      btns0.appendChild(c0);
+      bar.appendChild(btns0);
+      bar.classList.remove('hidden');
+      return;
+    }
+    if (!st.sel) { bar.classList.add('hidden'); bar.innerHTML = ''; return; }
+    const card = C.CARD[st.hand[st.sel.i]];
+    if (!card) { bar.classList.add('hidden'); return; }
+    const sim = C.simPlace(card.build, st.preview);
+    const cost = sim.cost || {};
+    const gains = [];
+    if (sim.diff.grain) gains.push('<span class="' + (sim.diff.grain < 0 ? 'bad' : '') + '">식량 ' + signed(sim.diff.grain) + '</span>');
+    if (sim.diff.wood) gains.push('<span>목재 ' + signed(sim.diff.wood) + '</span>');
+    if (sim.diff.iron) gains.push('<span>철재 ' + signed(sim.diff.iron) + '</span>');
+    if (sim.diff.gold) gains.push('<span>금화 ' + signed(sim.diff.gold) + '</span>');
+    if (sim.diff.prestige) gains.push('<span>명성 ' + signed(sim.diff.prestige) + '</span>');
+
+    bar.innerHTML = '';
+    bar.appendChild(el('div', 'pvName', esc(card.name)));
+    const costEl = el('div', 'pvCost');
+    const parts = [];
+    ['gold', 'wood', 'iron'].forEach(r => { if (cost[r]) parts.push('<span>' + '<img src="' + assetUrl('i_' + r) + '">' + cost[r] + '</span>'); });
+    costEl.innerHTML = parts.length ? parts.join('') : '무료';
+    bar.appendChild(costEl);
+    bar.appendChild(el('div', 'pvGain', gains.length ? gains.join(' · ') : '산출 없음'));
+    if (sim.tierUp) {
+      bar.appendChild(el('div', 'pvTier', C.TIER_NAME[sim.tierUp.from] + ' → ' + C.TIER_NAME[sim.tierUp.to]));
+    } else if (sim.consumer && sim.consumer.tier === 0) {
+      bar.appendChild(el('div', 'pvTier bad', '공급 없음'));
+    }
+    const btns = el('div', 'pvBtns');
+    const cancel = el('button', 'btn small ghost', '취소');
+    cancel.addEventListener('click', (e) => { e.stopPropagation(); C.cancelSelection(); renderAll(); });
+    const ok = el('button', 'btn small primary', '건설');
+    ok.dataset.act = 'confirm';
+    ok.addEventListener('click', (e) => { e.stopPropagation(); doConfirm(); });
+    btns.appendChild(cancel); btns.appendChild(ok);
+    bar.appendChild(btns);
+    bar.classList.remove('hidden');
+  }
+
+  function signed(n) { return (n > 0 ? '+' : '') + n; }
+
+  /* ================= 입력 ================= */
+  function onCardTap(i) {
+    const st = C.st;
+    if (!st || st.phase !== 'play') return;
+    const r = C.selectHand(i);
+    if (r.mode === 'poor') { A.sfx('error'); toast(r.reason, 'bad'); C.Render.shake(); return; }
+    if (r.mode === 'noTarget') { A.sfx('error'); toast(r.reason, 'bad'); return; }
+    if (r.mode === 'place') { A.sfx('select'); hint(r.count + '곳에 세울 수 있습니다 · 땅을 탭하세요'); }
+    else if (r.mode === 'target') { A.sfx('select'); hint(r.kind === 'ruins' ? '개간할 폐허를 탭하세요' : '연결할 소비 건물을 탭하세요'); }
+    else if (r.mode === 'applied') { A.sfx('reward'); toast(r.msg || '사용했습니다', 'good'); }
+    else if (r.mode === 'blocked') { A.sfx('error'); toast('지금은 카드를 쓸 수 없습니다', 'bad'); return; }
+    renderAll();
+    if (r.mode === 'applied') C.Render.burst('0,0', '#ffe08a');
+  }
+
+  function onBoardTap(e) {
+    const st = C.st;
+    if (!st || st.phase !== 'play') return;
+    e.preventDefault();
+    const rect = $('#board').getBoundingClientRect();
+    const x = e.clientX - rect.left, y = e.clientY - rect.top;
+    const key = C.Render.screenToHex(x, y);
+    if (!key) { if (st.sel || st.target) { C.cancelSelection(); renderAll(); } return; }
+    const r = C.tapHex(key);
+    if (r.mode === 'preview') { A.sfx('click'); renderAll(); }
+    else if (r.ok) { afterPlace(r, key); }
+    else if (r.mode === 'invalid') { A.sfx('error'); toast(r.reason, 'bad'); C.Render.shake(key); }
+    else if (r.mode === 'info') { A.sfx('click'); openHexSheet(r.info); }
+    else if (r.mode === 'applied') { A.sfx('reward'); C.Render.burst(key, '#ffe08a'); toast('칙령을 내렸습니다', 'good'); renderAll(); }
+    else if (r.mode === 'empty') {
+      const t = C.TERRAIN[r.terrain];
+      toast(t.name + ' · ' + t.note);
+    }
+  }
+
+  function afterPlace(r, key) {
+    A.sfx('place');
+    C.Render.burst(key, '#ffe08a');
+    const name = C.BUILD[r.type].name;
+    toast(C.josa(name, '을', '를') + ' 세웠습니다', 'good');
+    const eco = r.eco;
+    if (eco) {
+      eco.consumers.forEach(c => {
+        if (c.tier >= 2) {
+          const p = C.Render.center(c.key);
+          setTimeout(() => C.Render.float(c.key, C.TIER_NAME[c.tier], C.TIER_COLOR[c.tier]), 120);
+        }
+      });
+    }
+    pendingHint = '';
+    renderAll();
+  }
+
+  function doConfirm() {
+    const r = C.confirmPlace();
+    if (r.ok) afterPlace(r, r.key);
+    else { A.sfx('error'); toast(r.reason || '지을 수 없습니다', 'bad'); }
+  }
+
+  /* ================= 턴 종료 ================= */
+  let busy = false;
+  async function onEndTurn() {
+    const st = C.st;
+    if (!st || st.phase !== 'play' || busy) return;
+    busy = true;
+    const r = C.endTurn();
+    if (!r.ok) { busy = false; return; }
+    A.sfx('turn');
+    const p = r.p;
+    // 연출
+    const cap = C.Render.center('0,0');
+    if (p.gain.gold || p.gain.prestige) C.Render.float('0,0', signed(p.gain.gold) + ' 금화', '#ffe08a');
+    setTimeout(() => {
+      if (p.gain.prestige) C.Render.float('0,0', signed(p.gain.prestige) + ' 명성', '#d8b6ff');
+    }, 140);
+    if (p.upkeep) setTimeout(() => C.Render.float('0,0', '-' + p.upkeep + ' 식량', p.famine ? '#ff9d8a' : '#cfe3b8'), 280);
+    let i = 0;
+    (p.eco.producers || []).forEach(pr => {
+      if (!pr.amount) return;
+      i++;
+      setTimeout(() => C.Render.float(pr.key, '+' + pr.amount + ' ' + RES_NAME[pr.res], '#bfe0a0'), 80 + i * 70);
+    });
+    (p.eco.consumers || []).forEach(c => {
+      if (c.tier < 1) return;
+      const parts = [];
+      if (c.out.gold) parts.push('+' + c.out.gold + ' 금화');
+      if (c.out.prestige) parts.push('+' + c.out.prestige + ' 명성');
+      if (!parts.length) return;
+      i++;
+      setTimeout(() => C.Render.float(c.key, parts.join(' '), c.tier >= 3 ? '#ffe08a' : '#e5f0d0'), 120 + i * 70);
+    });
+    if (p.bandit) toast('산적이 금화 ' + p.bandit + '을 털어갔습니다', 'bad');
+    if (p.famine) toast('식량이 모자라 궁핍에 빠졌습니다 · 명성 -4', 'bad');
+    renderAll();
+    await wait(680);
+    const step = C.afterResolve();
+    renderAll();
+    if (step.type === 'season') openSeasonModal(step.result);
+    else openDraftModal();
+    busy = false;
+  }
+
+  /* ================= 계절 ================= */
+  function openSeasonModal(result) {
+    const st = C.st;
+    const seasonIdx = Math.floor((st.turn - 1) / 5) % 4;
+    const season = C.SEASON[seasonIdx];
+    const nextIdx = (seasonIdx + 1) % 4;
+    const nextSeason = C.SEASON[nextIdx];
+    const last = st.turn >= 20 && !st.endless;
+
+    const root = openModal();
+    const sheet = $('.sheet', root);
+    sheet.innerHTML = '';
+    const head = el('div', 'seasonHead');
+    head.appendChild(imgEl(season.icon));
+    const hd = el('div');
+    hd.innerHTML = '<h2>' + season.name + ' 마무리</h2><div class="sn">' + st.turn + '턴 · ' + esc(st.goal.text) + '</div>';
+    head.appendChild(hd);
+    sheet.appendChild(head);
+
+    const ok = result && result.met;
+    const box = el('div');
+    box.style.cssText = 'background:rgba(0,0,0,.06);border:1px solid ' + (ok ? '#7a9a52' : '#a35c4c') + ';padding:10px;margin:8px 0;';
+    box.innerHTML = '<div style="font-size:13px;font-weight:900;color:' + (ok ? '#3f6b2f' : '#8c3a2c') + '">' +
+      (ok ? '계절 목표를 달성했습니다' : '계절 목표를 놓쳤습니다') + '</div>' +
+      '<div style="font-size:11px;margin-top:4px;color:#5d4a2c">' + esc(st.goal.text) + ' · ' +
+      (result ? Math.min(result.value, 999) : 0) + ' / ' + st.goal.target + '</div>' +
+      (ok ? '<div style="font-size:11px;margin-top:6px;color:#3f6b2f">보상: 금화 +' + (result.reward ? result.reward.gold : 12) + ' · 목재 +4 · 명성 +5</div>'
+        : '<div style="font-size:11px;margin-top:6px;color:#8c3a2c">명성 -8</div>');
+    sheet.appendChild(box);
+
+    if (!last) {
+      const nx = el('div');
+      nx.style.cssText = 'background:rgba(90,40,32,.09);border:1px solid #a3705c;padding:10px;';
+      nx.innerHTML = '<div style="font-size:10px;letter-spacing:.12em;color:#8c5c4c">다음 계절 · ' + nextSeason.name + '</div>' +
+        '<div style="font-size:13px;font-weight:900;margin-top:3px;color:#6b2f28">위기 «' + esc(nextSeason.crisis.name) + '»</div>' +
+        '<div style="font-size:11px;color:#5d4a2c;margin-top:3px;line-height:1.45">' + esc(nextSeason.crisis.text) + '</div>' +
+        '<div style="font-size:10px;color:#3f6b2f;margin-top:4px">대비: ' + esc(nextSeason.crisis.counter) + '</div>';
+      sheet.appendChild(nx);
+    } else {
+      const nx = el('div');
+      nx.style.cssText = 'font-size:12px;color:#5d4a2c;line-height:1.5;padding:6px 2px;';
+      nx.textContent = '겨울이 끝났습니다. 왕국의 명성을 결산합니다.';
+      sheet.appendChild(nx);
+    }
+
+    const btns = el('div', 'sheetBtns');
+    const b = el('button', 'btn primary', last ? '왕국 결산' : '다음 계절로');
+    b.addEventListener('click', () => {
+      A.sfx('season');
+      closeModal();
+      const step = C.closeSeason();
+      renderAll();
+      if (step.type === 'over') openResultModal();
+      else openDraftModal();
+    });
+    btns.appendChild(b);
+    sheet.appendChild(btns);
+  }
+
+  /* ================= 드래프트 ================= */
+  function openDraftModal() {
+    const st = C.st;
+    if (!st) return;
+    if (!st.draft) C.openDraft(st.pendingVision ? 'extra' : 'turn');
+    st.pendingVision = false;
+    const d = st.draft;
+    if (!d) return;
+    const root = openModal();
+    const sheet = $('.sheet', root);
+    sheet.innerHTML = '';
+    const head = el('div');
+    head.innerHTML = '<h2>보상 선택</h2><p class="sub">카드 · 유물 · 자원 중 하나를 고르세요.' +
+      (d.reason === 'extra' ? ' 별빛 예언으로 열린 선택입니다.' : '') + '</p>';
+    sheet.appendChild(head);
+
+    const grid = el('div', 'draftGrid');
+    d.options.forEach((opt, i) => {
+      let node;
+      if (opt.type === 'card') {
+        const card = C.CARD[opt.id];
+        const isB = card.type === 'building';
+        node = el('button', 'draftOpt');
+        node.appendChild(imgEl(isB ? C.BUILD[card.build].sprite : (DECREE_ART[opt.id] || 'k_supply')));
+        node.appendChild(el('div', 'dKind', isB ? '건물' : '칙령'));
+        node.appendChild(el('div', 'dName', esc(card.name)));
+        const text = isB ? C.BUILD[card.build].desc : card.text;
+        node.appendChild(el('div', 'dText', esc(text)));
+        if (isB && C.BUILD[card.build].cost.gold) {
+          node.appendChild(el('div', 'dText', '<b>금화 ' + C.BUILD[card.build].cost.gold + '</b>' +
+            (C.BUILD[card.build].cost.wood ? ' · 목재 ' + C.BUILD[card.build].cost.wood : '') +
+            (C.BUILD[card.build].cost.iron ? ' · 철재 ' + C.BUILD[card.build].cost.iron : '')));
+        }
+      } else if (opt.type === 'relic') {
+        const R2 = C.RELIC[opt.id];
+        node = el('button', 'draftOpt relic');
+        node.appendChild(imgEl(R2.icon));
+        node.appendChild(el('div', 'dKind', '왕실 유물'));
+        node.appendChild(el('div', 'dName', esc(R2.name)));
+        node.appendChild(el('div', 'dText', esc(R2.text)));
+      } else {
+        node = el('button', 'draftOpt res');
+        const art = el('div');
+        art.style.cssText = 'display:flex;gap:2px;height:58px;align-items:center;';
+        ['gold', 'wood', 'iron'].forEach(r => { const im = imgEl('i_' + r); im.style.width = im.style.height = '42px'; art.appendChild(im); });
+        node.appendChild(art);
+        node.appendChild(el('div', 'dKind', '보급품'));
+        node.appendChild(el('div', 'dName', '자원 꾸러미'));
+        node.appendChild(el('div', 'dText', '금화 +' + opt.res.gold + '<br>목재 +' + opt.res.wood + ' · 철재 +' + opt.res.iron));
+      }
+      node.addEventListener('click', () => {
+        const r = C.takeDraft(i);
+        A.sfx('reward');
+        closeModal();
+        if (r.extra) { toast(r.msg, 'good'); renderAll(); }
+        else { afterNewTurn(); toast(r.msg, 'good'); }
+      });
+      grid.appendChild(node);
+    });
+    sheet.appendChild(grid);
+
+    const foot = el('div', 'draftFoot');
+    const skip = el('button', 'btn ghost', '건너뛰기 (+6 금화)');
+    skip.addEventListener('click', () => {
+      const r = C.skipDraft();
+      A.sfx('coin'); closeModal();
+      if (r.extra) { toast('금화 +6', 'good'); renderAll(); }
+      else afterNewTurn();
+    });
+    foot.appendChild(skip);
+    if (st.relics.indexOf('r_orb') >= 0 && !d.rerolled) {
+      const rr = el('button', 'btn', '수정구로 다시 뽑기');
+      rr.addEventListener('click', () => {
+        C.rerollDraft(); A.sfx('select'); closeModal(); openDraftModal();
+      });
+      foot.appendChild(rr);
+    }
+    sheet.appendChild(foot);
+  }
+
+  function afterNewTurn() {
+    const st = C.st;
+    renderAll();
+    const season = C.SEASON[Math.floor((st.turn - 1) / 5) % 4];
+    if (st.turn % 5 === 1 && st.turn > 1) {
+      toast(season.name + '이 시작됩니다 · 위기 «' + st.crisis.name + '»', 'bad');
+    }
+    if (st.phase === 'draft') openDraftModal();
+    else if (st.phase === 'season') openSeasonModal(st.seasonResult);
+    else if (st.phase === 'over') openResultModal();
+  }
+
+  /* ================= 결과 ================= */
+  function openResultModal() {
+    const st = C.st;
+    const r = st.result || C.finishRun();
+    const root = openModal();
+    root.classList.add('ended');
+    const sheet = $('.sheet', root);
+    sheet.innerHTML = '';
+    const v = r.victory;
+    const head = el('div', 'victoryHead');
+    head.appendChild(imgEl('i_prestige'));
+    $('img', head).style.width = $('img', head).style.height = '54px';
+    head.appendChild(el('div', 'bigP', fmt(r.prestige) + '<small> / ' + r.target + ' 명성</small>'));
+    head.appendChild(el('div', null, '<div style="font-size:16px;font-weight:900;margin-top:4px;color:' + (v ? '#3f6b2f' : '#8c3a2c') + '">' +
+      (v ? '왕관을 얻었습니다' : '왕관에 닿지 못했습니다') + '</div>' +
+      '<div style="font-size:11px;color:#5d4a2c;margin-top:3px">' + esc(C.LEADER[r.leader].name) + ' · 승천 ' + r.asc + ' · ' + r.turn + '턴</div>'));
+    sheet.appendChild(head);
+
+    const grid = el('div', 'resultGrid');
+    const items = [
+      ['세운 건물', r.buildings],
+      ['모은 유물', r.relics],
+      ['황금기 최다', st.stats.tier3Best],
+      ['달성한 목표', st.stats.goalsMet + ' / 4'],
+      ['쓴 카드', st.stats.cardsPlayed],
+      ['궁핍', st.stats.famineCount + '회']
+    ];
+    items.forEach(it => {
+      const g = el('div', 'rg');
+      g.innerHTML = '<span>' + it[0] + '</span><b>' + it[1] + '</b>';
+      grid.appendChild(g);
+    });
+    sheet.appendChild(grid);
+
+    if (v && st.mode === 'daily') {
+      const note = el('div', 'dailyNote');
+      note.innerHTML = '오늘의 왕국 완주 · 기록이 저장되었습니다.';
+      sheet.appendChild(note);
+    }
+    if (!v) {
+      const tip = el('div', 'dailyNote');
+      tip.innerHTML = '다음 판을 위한 조언: 소비 건물을 지을 때 생산 건물과 붙여 <b>번영</b> 이상을 노리고, 겨울 전에 <b>곳간</b>과 식량을 확보하세요.';
+      sheet.appendChild(tip);
+    }
+
+    const btns = el('div', 'sheetBtns');
+    const endless = el('button', 'btn', '끝없는 개척');
+    endless.addEventListener('click', () => {
+      closeModal();
+      C.continueEndless();
+      renderAll();
+      toast('끝없는 개척이 시작됩니다', 'good');
+    });
+    const again = el('button', 'btn primary', '새 왕국');
+    again.addEventListener('click', () => { closeModal(); openLeaderModal({ mode: 'campaign' }); });
+    const home = el('button', 'btn ghost', '타이틀');
+    home.addEventListener('click', () => { closeModal(); C.clearSave(); showScreen('title'); refreshTitle(); });
+    btns.appendChild(endless);
+    btns.appendChild(again);
+    btns.appendChild(home);
+    sheet.appendChild(btns);
+    A.sfx(v ? 'win' : 'lose');
+  }
+
+  /* ================= 시트들 ================= */
+  function openHexSheet(info) {
+    const root = openModal();
+    const sheet = $('.sheet', root);
+    sheet.innerHTML = '';
+    const head = el('h2');
+    head.textContent = info.name || C.TERRAIN[info.terrain].name;
+    sheet.appendChild(head);
+    const wrap = el('div', 'hexSheet');
+    const art = imgEl(info.type ? C.BUILD[info.type].sprite : C.TERRAIN[info.terrain].sprite, 'big');
+    wrap.appendChild(art);
+    const box = el('div', 'info');
+
+    if (info.type) {
+      const rows = [];
+      rows.push(['지형', C.TERRAIN[info.terrain].name]);
+      if (info.kind === 'producer') {
+        rows.push(['생산', RES_NAME[info.res] + ' +' + info.amount + ' / 턴']);
+      } else if (info.kind === 'consumer') {
+        rows.push(['필요', RES_NAME[info.need] + ' 공급']);
+        rows.push(['연결', info.links + '곳 · ' + C.TIER_NAME[info.tier]]);
+        const out = [];
+        if (info.out.gold) out.push('금화 +' + info.out.gold);
+        if (info.out.prestige) out.push('명성 +' + info.out.prestige);
+        rows.push(['산출', out.join(' · ') || '공급 없음']);
+      } else {
+        rows.push(['산출', '금화 +3 · 명성 +1']);
+      }
+      rows.forEach(r => {
+        const kv = el('div', 'kv');
+        kv.innerHTML = '<span>' + r[0] + '</span><b>' + esc(r[1]) + '</b>';
+        box.appendChild(kv);
+      });
+      box.appendChild(el('div', 'tagRow',
+        '<span class="tag">' + esc(C.BUILD[info.type].name) + '</span>' +
+        (info.tier >= 2 ? '<span class="tag green">' + C.TIER_NAME[info.tier] + '</span>' : '') +
+        (info.tier === 0 ? '<span class="tag red">공급 없음</span>' : '') +
+        (info.route ? '<span class="tag green">교역로</span>' : '') +
+        (info.royal ? '<span class="tag green">왕실 인가 +' + info.royal + '</span>' : '')));
+      box.appendChild(el('p', null, '<span style="font-size:10.5px;color:#6b5638;line-height:1.5">' + esc(info.name) + ' — ' + esc(C.BUILD[info.type].desc) + '</span>'));
+    } else {
+      const t = C.TERRAIN[info.terrain];
+      box.appendChild(el('div', 'kv', '<span>지형</span><b>' + t.name + '</b>'));
+      box.appendChild(el('p', null, '<span style="font-size:11px;color:#6b5638;line-height:1.5">' + esc(t.note) + '</span>'));
+    }
+    wrap.appendChild(box);
+    sheet.appendChild(wrap);
+    const btns = el('div', 'sheetBtns');
+    const b = el('button', 'btn primary', '닫기');
+    b.addEventListener('click', closeModal);
+    btns.appendChild(b);
+    sheet.appendChild(btns);
+  }
+
+  function openRelic(id) {
+    const R2 = C.RELIC[id];
+    const root = openModal();
+    const sheet = $('.sheet', root);
+    sheet.innerHTML = '';
+    const wrap = el('div', 'hexSheet');
+    wrap.appendChild(imgEl(R2.icon, 'big'));
+    const box = el('div', 'info');
+    box.innerHTML = '<h2 style="font-size:16px">' + esc(R2.name) + '</h2>' +
+      '<p style="font-size:11.5px;color:#5d4a2c;line-height:1.55;margin:6px 0 0">' + esc(R2.text) + '</p>' +
+      '<p style="font-size:10px;color:#8a6f42;margin-top:6px">' + (R2.rarity === 'epic' ? '서사' : R2.rarity === 'rare' ? '희귀' : '일반') + ' 등급</p>';
+    wrap.appendChild(box);
+    sheet.appendChild(wrap);
+    const btns = el('div', 'sheetBtns');
+    const b = el('button', 'btn', '닫기');
+    b.addEventListener('click', closeModal);
+    btns.appendChild(b); sheet.appendChild(btns);
+  }
+
+  function showCrisisInfo() {
+    const st = C.st;
+    if (!st) return;
+    const root = openModal();
+    const sheet = $('.sheet', root);
+    const season = C.SEASON[Math.floor((st.turn - 1) / 5) % 4];
+    sheet.innerHTML = '<h2>계절 위기 · ' + esc(st.crisis.name) + '</h2>' +
+      '<p class="sub">' + esc(season.name) + ' · ' + esc(st.crisis.text) + '</p>' +
+      '<div style="background:rgba(120,60,40,.1);border:1px solid #a3705c;padding:10px;font-size:11.5px;line-height:1.6;color:#5d4a2c">' +
+      '<b>대비:</b> ' + esc(st.crisis.counter) + '<br><b>현재 방어:</b> ' + (st.eco ? st.eco.defense : C.evaluate(st).defense) +
+      ' · <b>예상 유지비:</b> 식량 ' + (st.eco ? st.eco.upkeep : C.evaluate(st).upkeep) + '</div>';
+    const btns = el('div', 'sheetBtns');
+    const b = el('button', 'btn', '닫기');
+    b.addEventListener('click', closeModal);
+    btns.appendChild(b); sheet.appendChild(btns);
+  }
+
+  /* ================= 메뉴 ================= */
+  function openMenu() {
+    A.sfx('click');
+    const st = C.st;
+    const root = openModal();
+    const sheet = $('.sheet', root);
+    sheet.innerHTML = '<h2>왕국 메뉴</h2>' +
+      '<p class="sub">' + (st ? esc(C.LEADER[st.leader].name) + ' · 승천 ' + st.asc + ' · ' + st.turn + '턴' : '') + '</p>';
+    const list = el('div');
+    list.style.cssText = 'display:flex;flex-direction:column;gap:7px';
+    const mk = (label, fn, cls) => {
+      const b = el('button', 'btn ' + (cls || ''), label);
+      b.addEventListener('click', fn);
+      list.appendChild(b);
+    };
+    mk('계속하기', closeModal, 'primary');
+    mk('왕국 연대기', () => { closeModal(); openLogSheet(); });
+    mk('유물 보기', () => { closeModal(); openRelicList(); });
+    mk('도감', () => { closeModal(); openCodex(); });
+    mk('업적', () => { closeModal(); openAch(); });
+    mk(C.Audio.enabled ? '소리 끄기' : '소리 켜기', () => { toggleSound(); closeModal(); openMenu(); });
+    mk('도움말', () => { closeModal(); openHelp(); });
+    mk('타이틀로 (저장됨)', () => { closeModal(); C.save(); showScreen('title'); refreshTitle(); }, 'ghost');
+    sheet.appendChild(list);
+  }
+
+  function openLogSheet() {
+    const st = C.st;
+    const root = openModal();
+    const sheet = $('.sheet', root);
+    sheet.innerHTML = '<h2>왕국 연대기</h2><p class="sub">' + esc(C.LEADER[st.leader].name) + ' · 시드 ' + st.seedText + '</p>';
+    const box = el('div');
+    box.style.cssText = 'max-height:52vh;overflow:auto;display:flex;flex-direction:column;gap:5px;font-size:11.5px;line-height:1.4;color:#3f3220';
+    st.log.slice().reverse().forEach(it => {
+      box.appendChild(el('div', 'logItem ' + it.kind, '<span class="t">' + it.t + '</span><span class="x">' + esc(it.text) + '</span>'));
+    });
+    sheet.appendChild(box);
+    const btns = el('div', 'sheetBtns');
+    const b = el('button', 'btn', '닫기'); b.addEventListener('click', closeModal);
+    btns.appendChild(b); sheet.appendChild(btns);
+  }
+
+  function openRelicList() {
+    const st = C.st;
+    const root = openModal();
+    const sheet = $('.sheet', root);
+    sheet.innerHTML = '<h2>왕실 유물</h2><p class="sub">' + st.relics.length + '개 보유</p>';
+    const list = el('div', 'codexList');
+    st.relics.forEach(id => {
+      const R2 = C.RELIC[id];
+      const item = el('div', 'codexItem');
+      item.appendChild(imgEl(R2.icon));
+      item.appendChild(el('div', 'ci', '<div class="cn">' + esc(R2.name) + '</div><div class="cd">' + esc(R2.text) + '</div>'));
+      list.appendChild(item);
+    });
+    sheet.appendChild(list);
+    const btns = el('div', 'sheetBtns');
+    const b = el('button', 'btn', '닫기'); b.addEventListener('click', closeModal);
+    btns.appendChild(b); sheet.appendChild(btns);
+  }
+
+  /* ================= 도감 ================= */
+  function openCodex(tab) {
+    tab = tab || 'build';
+    const root = openModal();
+    const sheet = $('.sheet', root);
+    const paint = () => {
+      sheet.innerHTML = '<h2>왕국 도감</h2><p class="sub">건물과 유물, 지도자, 지형을 살펴봅니다.</p>';
+      const tabs = el('div', 'tabRow');
+      const defs = [['build', '건물'], ['relic', '유물'], ['leader', '지도자'], ['terrain', '지형']];
+      defs.forEach(d => {
+        const b = el('button', 'tab' + (tab === d[0] ? ' on' : ''), d[1]);
+        b.addEventListener('click', () => { tab = d[0]; paint(); A.sfx('click'); });
+        tabs.appendChild(b);
+      });
+      sheet.appendChild(tabs);
+      const list = el('div', 'codexList');
+
+      if (tab === 'build') {
+        Object.keys(C.BUILD).forEach(t => {
+          const d = C.BUILD[t];
+          const cost = [];
+          if (d.cost.gold) cost.push('금화 ' + d.cost.gold);
+          if (d.cost.wood) cost.push('목재 ' + d.cost.wood);
+          if (d.cost.iron) cost.push('철재 ' + d.cost.iron);
+          const item = el('div', 'codexItem');
+          item.appendChild(imgEl(d.sprite));
+          item.appendChild(el('div', 'ci', '<div class="cn">' + esc(d.name) + '</div>' +
+            '<div class="cd">' + esc(d.desc) + '<br>' +
+            esc(d.terrain ? d.terrain.map(x => C.TERRAIN[x].name).join('·') : '모든 지형') +
+            (cost.length ? ' · ' + cost.join(' · ') : '') + '</div>'));
+          list.appendChild(item);
+        });
+      } else if (tab === 'relic') {
+        Object.keys(C.RELIC).forEach(id => {
+          const R2 = C.RELIC[id];
+          const seen = C.meta.relicsSeen.indexOf(id) >= 0;
+          const item = el('div', 'codexItem' + (seen ? '' : ' locked'));
+          item.appendChild(imgEl(seen ? R2.icon : 'k_relic'));
+          item.appendChild(el('div', 'ci', '<div class="cn">' + (seen ? esc(R2.name) : '???') + '</div>' +
+            '<div class="cd">' + (seen ? esc(R2.text) : '아직 만나지 못한 유물입니다.') + '</div>'));
+          list.appendChild(item);
+        });
+      } else if (tab === 'leader') {
+        Object.keys(C.LEADER).forEach(id => {
+          const L = C.LEADER[id];
+          const item = el('div', 'codexItem');
+          item.appendChild(imgEl(L.portrait));
+          item.appendChild(el('div', 'ci', '<div class="cn">' + esc(L.name) + '</div><div class="cd">' + esc(L.desc) + '</div>'));
+          list.appendChild(item);
+        });
+      } else {
+        Object.keys(C.TERRAIN).forEach(t => {
+          const d = C.TERRAIN[t];
+          const item = el('div', 'codexItem');
+          item.appendChild(imgEl(d.sprite));
+          item.appendChild(el('div', 'ci', '<div class="cn">' + esc(d.name) + '</div><div class="cd">' + esc(d.note) + '</div>'));
+          list.appendChild(item);
+        });
+      }
+      sheet.appendChild(list);
+      const btns = el('div', 'sheetBtns');
+      const b = el('button', 'btn', '닫기'); b.addEventListener('click', () => { closeModal(); refreshTitle(); });
+      btns.appendChild(b); sheet.appendChild(btns);
+    };
+    paint();
+  }
+
+  function openAch() {
+    C.meta = C.loadMeta();
+    const root = openModal();
+    const sheet = $('.sheet', root);
+    sheet.innerHTML = '<h2>업적</h2>';
+    const m = C.meta;
+    const stat = el('div', 'achStat');
+    stat.innerHTML = '<span>왕국 <b>' + (m.games || 0) + '</b></span><span>왕관 <b>' + (m.wins || 0) +
+      '</b></span><span>최고 명성 <b>' + fmt(m.bestPrestige || 0) + '</b></span><span>달성 <b>' +
+      (m.ach || []).length + '/' + C.ACH.length + '</b></span>';
+    sheet.appendChild(stat);
+    const list = el('div');
+    C.ACH.forEach(a => {
+      const on = (m.ach || []).indexOf(a.id) >= 0;
+      const item = el('div', 'achItem' + (on ? ' on' : ''));
+      item.innerHTML = '<div class="mark">' + (on ? '✓' : '·') + '</div><div><div class="an">' + esc(a.name) + '</div>' +
+        '<div class="at">' + esc(a.text) + '</div></div>';
+      list.appendChild(item);
+    });
+    sheet.appendChild(list);
+    const btns = el('div', 'sheetBtns');
+    const b = el('button', 'btn', '닫기'); b.addEventListener('click', () => { closeModal(); refreshTitle(); });
+    btns.appendChild(b); sheet.appendChild(btns);
+  }
+
+  function openHelp() {
+    const root = openModal();
+    const sheet = $('.sheet', root);
+    sheet.innerHTML = '<h2>왕국 세우기</h2>' +
+      '<div style="font-size:11.5px;line-height:1.7;color:#4a3a20">' +
+      '<p><b>1.</b> 손패의 건물 카드를 탭하면 지을 수 있는 땅이 빛납니다. 땅을 탭해 <b>예상 산출</b>을 확인하고 한 번 더 탭하면 건설됩니다.</p>' +
+      '<p><b>2.</b> 생산 건물(농장·벌목장·광산)은 식량·목재·철재를 냅니다. 소비 건물(마을·시장·대장간…)은 <b>한 칸 안에</b> 필요한 생산 건물이 있어야 산출됩니다.</p>' +
+      '<p><b>3.</b> 연결된 생산 건물이 1곳이면 <b>자립</b>, 2곳이면 <b>번영</b>, 3곳이면 <b>황금기</b>로 산출이 커집니다.</p>' +
+      '<p><b>4.</b> 턴을 마치면 생산과 유지비(식량)를 정산하고 보상을 하나 고릅니다. 5턴마다 계절이 바뀌며 목표와 위기가 찾아옵니다.</p>' +
+      '<p><b>5.</b> 20턴 동안 명성 목표를 넘기면 왕관을 얻습니다.</p>' +
+      '<p style="color:#8a6f42">왕성은 매 턴 금화 3과 명성 1을 냅니다. 식량이 모자라면 궁핍에 빠져 명성을 잃습니다.</p>' +
+      '</div>';
+    const btns = el('div', 'sheetBtns');
+    const b = el('button', 'btn primary', '알겠습니다'); b.addEventListener('click', closeModal);
+    btns.appendChild(b); sheet.appendChild(btns);
+  }
+
+  /* ================= 모달·토스트 ================= */
+  function openModal() {
+    const root = $('#modalRoot');
+    root.innerHTML = '';
+    const modal = el('div', 'modal');
+    const sheet = el('div', 'sheet');
+    modal.appendChild(sheet);
+    modal.addEventListener('pointerdown', (e) => { if (e.target === modal) closeModal(); });
+    root.appendChild(modal);
+    return modal;
+  }
+  function closeModal() { $('#modalRoot').innerHTML = ''; }
+
+  function toast(msg, kind) {
+    const wrap = $('#toastWrap');
+    const t = el('div', 'toast' + (kind ? ' ' + kind : ''), esc(msg));
+    wrap.appendChild(t);
+    toastN++;
+    setTimeout(() => {
+      t.style.transition = 'opacity .25s, transform .25s';
+      t.style.opacity = '0';
+      t.style.transform = 'translateY(-6px)';
+      setTimeout(() => t.remove(), 260);
+    }, 2100);
+    while (wrap.children.length > 3) wrap.removeChild(wrap.firstChild);
+  }
+  UI.toast = toast;
+
+  let pendingHint = '';
+  function hint(text) { pendingHint = text || ''; }
+  function syncHint() { if (!C.st.sel && !C.st.target) pendingHint = ''; }
+
+  function toggleSound() {
+    A.setEnabled(!A.enabled);
+    paintSound();
+    toast(A.enabled ? '소리를 켰습니다' : '소리를 껐습니다');
+  }
+  function paintSound() {
+    const b = $('#btn-sound');
+    if (!b) return;
+    b.textContent = A.enabled ? '♪' : '♪';
+    b.classList.toggle('off', !A.enabled);
+  }
+
+  /* ================= 테스트용 노출 ================= */
+  UI.hexPoint = function (key) {
+    const r = $('#board').getBoundingClientRect();
+    const p = C.Render.center(key);
+    return { x: r.left + p.x, y: r.top + p.y };
+  };
+  UI.handIds = function () { return C.st ? C.st.hand.slice() : []; };
+  UI.testStart = function (opts) { closeModal(); C.newRun(opts || {}); enterGame(); };
+  UI.refresh = function () { renderAll(); };
+  UI.openSeasonNow = function () { if (C.st && C.st.phase === 'season') openSeasonModal(C.st.seasonResult); };
+  UI.screen = function () { return document.body.dataset.screen; };
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})(window.CAH);

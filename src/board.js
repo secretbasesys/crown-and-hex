@@ -1,0 +1,307 @@
+/* ============================================================
+   크라운 앤 헥스 — 보드 (헥스 좌표·지도 생성·공급망 계산)
+   ============================================================ */
+(function (C) {
+  'use strict';
+
+  /* ---------- 시드 난수 ---------- */
+  C.hashSeed = function (str) {
+    let h = 2166136261 >>> 0;
+    for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return h >>> 0;
+  };
+  C.rng = function (seed) {
+    let a = seed >>> 0;
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  };
+  function ri(rng, n) { return Math.floor(rng() * n); }
+  function shuffle(rng, arr) {
+    for (let i = arr.length - 1; i > 0; i--) { const j = ri(rng, i + 1); const t = arr[i]; arr[i] = arr[j]; arr[j] = t; }
+    return arr;
+  }
+  C.shuffle = shuffle;
+  C.randInt = ri;
+
+  /* ---------- 헥스 ---------- */
+  const DIRS = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
+  C.HEX = {
+    DIRS: DIRS,
+    key: (q, r) => q + ',' + r,
+    parse: (k) => { const p = k.split(','); return { q: +p[0], r: +p[1] }; },
+    dist: function (a, b) {
+      const dq = a.q - b.q, dr = a.r - b.r, ds = (-a.q - a.r) - (-b.q - b.r);
+      return Math.max(Math.abs(dq), Math.abs(dr), Math.abs(ds));
+    },
+    neighbors: function (q, r) {
+      return DIRS.map(d => ({ q: q + d[0], r: r + d[1] }));
+    },
+    inside: (q, r, R) => Math.abs(q) <= R && Math.abs(r) <= R && Math.abs(q + r) <= R
+  };
+
+  C.allHexes = function (R) {
+    const out = [];
+    for (let q = -R; q <= R; q++) for (let r = -R; r <= R; r++) if (C.HEX.inside(q, r, R)) out.push({ q: q, r: r });
+    return out;
+  };
+
+  /* ---------- 지도 생성 ---------- */
+  C.genBoard = function (seed) {
+    const rng = C.rng(seed);
+    const R = C.RADIUS;
+    const cells = {};
+    C.allHexes(R).forEach(h => { cells[C.HEX.key(h.q, h.r)] = { q: h.q, r: h.r, t: 'meadow', b: null }; });
+    const centerK = C.HEX.key(0, 0);
+    const reserved = {};
+    reserved[centerK] = 1;
+    C.HEX.neighbors(0, 0).forEach(n => { if (cells[C.HEX.key(n.q, n.r)]) reserved[C.HEX.key(n.q, n.r)] = 1; });
+
+    const keysOf = (t) => Object.keys(cells).filter(k => cells[k].t === t);
+    const freeOuter = () => Object.keys(cells).filter(k => !reserved[k] && cells[k].t === 'meadow');
+
+    function cluster(startK, n, t) {
+      const got = [startK];
+      cells[startK].t = t;
+      let frontier = [startK];
+      while (got.length < n && frontier.length) {
+        const k = frontier.splice(ri(rng, frontier.length), 1)[0];
+        const h = C.HEX.parse(k);
+        const nb = shuffle(rng, C.HEX.neighbors(h.q, h.r).map(x => C.HEX.key(x.q, x.r)))
+          .filter(x => cells[x] && cells[x].t === 'meadow' && !reserved[x] && got.indexOf(x) < 0);
+        for (const x of nb) {
+          if (got.length >= n) break;
+          cells[x].t = t; got.push(x); frontier.push(x);
+        }
+      }
+      return got;
+    }
+
+    // 강: 수도에서 바깥으로 흐르는 물길
+    let start = C.HEX.neighbors(0, 0)[ri(rng, 6)];
+    let riverPath = [C.HEX.key(start.q, start.r)];
+    let cur = { q: start.q, r: start.r };
+    for (let i = 0; i < 3; i++) {
+      const opts = C.HEX.neighbors(cur.q, cur.r).filter(n => cells[C.HEX.key(n.q, n.r)] &&
+        C.HEX.dist(n, { q: 0, r: 0 }) > C.HEX.dist(cur, { q: 0, r: 0 }) && riverPath.indexOf(C.HEX.key(n.q, n.r)) < 0);
+      if (!opts.length) break;
+      const nx = opts[ri(rng, opts.length)];
+      riverPath.push(C.HEX.key(nx.q, nx.r)); cur = nx;
+    }
+    // 강에 곁가지를 하나 붙임
+    const bend = C.HEX.parse(riverPath[Math.min(1, riverPath.length - 1)]);
+    const side = shuffle(rng, C.HEX.neighbors(bend.q, bend.r)).find(n => {
+      const k = C.HEX.key(n.q, n.r);
+      return cells[k] && cells[k].t === 'meadow' && riverPath.indexOf(k) < 0 && C.HEX.dist(n, { q: 0, r: 0 }) >= 2;
+    });
+    if (side) riverPath.push(C.HEX.key(side.q, side.r));
+    riverPath.forEach(k => { if (cells[k]) cells[k].t = 'river'; });
+
+    // 숲 2덩이
+    for (let i = 0; i < 2; i++) {
+      const cand = shuffle(rng, freeOuter());
+      if (cand.length) cluster(cand[0], 5 + ri(rng, 3), 'forest');
+    }
+    // 산맥 2덩이
+    for (let i = 0; i < 2; i++) {
+      const cand = shuffle(rng, freeOuter());
+      if (cand.length) cluster(cand[0], 3 + ri(rng, 3), 'mountain');
+    }
+    // 광맥: 산맥 곁
+    const mts = shuffle(rng, keysOf('mountain'));
+    let veins = 0;
+    for (const mk of mts) {
+      if (veins >= 3) break;
+      if (rng() < 0.65) { cells[mk].t = 'vein'; veins++; }
+    }
+    if (veins === 0) { const c = shuffle(rng, freeOuter())[0]; if (c) { cells[c].t = 'vein'; veins++; } }
+    // 폐허
+    const ruinsCand = shuffle(rng, freeOuter());
+    for (let i = 0; i < 4 && i < ruinsCand.length; i++) cells[ruinsCand[i]].t = 'ruins';
+
+    // 수도 아래 땅은 초원
+    cells[centerK].t = 'meadow';
+    cells[centerK].b = { t: 'capital', royal: 0, route: false };
+    return cells;
+  };
+
+  C.josa = function (word, withB, withoutB) {
+    if (!word) return '';
+    const c = word.charCodeAt(word.length - 1);
+    const has = (c - 0xAC00) % 28 > 0;
+    return word + (has ? withB : withoutB);
+  };
+
+  /* ---------- 비용 계산 ---------- */
+  C.crisisStrength = function (st) {
+    const asc = C.ASC[st.asc] || C.ASC[0];
+    const reduce = st.relics.indexOf('r_ring') >= 0 ? 1 : 0;
+    return Math.max(0, asc.crisis - reduce);
+  };
+
+  C.costOf = function (st, type, hex) {
+    const def = C.BUILD[type];
+    const cost = {};
+    Object.keys(def.cost || {}).forEach(k => { cost[k] = def.cost[k]; });
+    const leader = C.LEADER[st.leader];
+    if (type === 'farm' && leader.perks.farmCost) cost.gold = Math.max(0, (cost.gold || 0) - leader.perks.farmCost);
+    if (hex && hex.t === 'forest' && st.relics.indexOf('r_moss') >= 0) cost.wood = Math.max(0, (cost.wood || 0) - 1);
+    let half = false;
+    if (hex && hex.t === 'ruins' && st.relics.indexOf('r_key') >= 0) half = true;
+    if (st.relics.indexOf('r_banner') >= 0 && !st.seasonFirstUsed) half = true;
+    if (half) Object.keys(cost).forEach(k => { cost[k] = Math.ceil(cost[k] / 2); });
+    return cost;
+  };
+
+  C.canAfford = function (st, cost) {
+    return (st.res.gold >= (cost.gold || 0)) && (st.res.wood >= (cost.wood || 0)) && (st.res.iron >= (cost.iron || 0));
+  };
+
+  C.canPlace = function (st, type, hex) {
+    if (!hex) return { ok: false, reason: '땅을 찾을 수 없습니다' };
+    if (hex.b) return { ok: false, reason: '이미 건물이 있습니다' };
+    if (type === 'capital') return { ok: false, reason: '왕성은 하나뿐입니다' };
+    const def = C.BUILD[type];
+    if (def.unique && Object.keys(st.board).some(k => st.board[k].b && st.board[k].b.t === type)) {
+      return { ok: false, reason: def.name + '은(는) 하나만 세울 수 있습니다' };
+    }
+    if (def.terrain && def.terrain.indexOf(hex.t) < 0) {
+      const names = def.terrain.map(t => C.TERRAIN[t].name).join('·');
+      return { ok: false, reason: names + '에만 세울 수 있습니다' };
+    }
+    const cost = C.costOf(st, type, hex);
+    if (!C.canAfford(st, cost)) {
+      const miss = [];
+      if (st.res.gold < (cost.gold || 0)) miss.push('금화 ' + (cost.gold - st.res.gold));
+      if (st.res.wood < (cost.wood || 0)) miss.push('목재 ' + (cost.wood - st.res.wood));
+      if (st.res.iron < (cost.iron || 0)) miss.push('철재 ' + (cost.iron - st.res.iron));
+      return { ok: false, reason: miss.join(', ') + ' 부족' };
+    }
+    return { ok: true, cost: cost };
+  };
+
+  /* ---------- 공급망·산출 계산 ---------- */
+  const TIER_MULT = [0, 1, 1.5, 2];
+  C.TIER_NAME = ['공급 없음', '자립', '번영', '황금기'];
+  C.TIER_COLOR = ['#b45a5a', '#efe7c9', '#ff9f4a', '#ffd84d'];
+
+  C.evaluate = function (st) {
+    const hasR = (id) => st.relics.indexOf(id) >= 0;
+    const leader = C.LEADER[st.leader];
+    const keys = Object.keys(st.board);
+    const producers = [], consumers = [];
+    let buildings = 0, granaries = 0, chapels = 0, tradePost = false, defense = 0, forests = 0;
+
+    keys.forEach(k => {
+      const hx = st.board[k];
+      if (!hx.b) return;
+      const t = hx.b.t;
+      if (t === 'capital') return;
+      buildings++;
+      if (t === 'granary') granaries++;
+      if (t === 'chapel') chapels++;
+      if (t === 'trade') tradePost = true;
+      if (hx.t === 'forest') forests++;
+      defense += (C.BUILD[t].defense || 0);
+    });
+    if (hasR('r_hammer')) defense += 2;
+
+    const link2 = hasR('r_seal') || tradePost;
+    const cs = C.crisisStrength(st);
+    const crisis = st.crisis;
+
+    keys.forEach(k => {
+      const hx = st.board[k];
+      if (!hx.b) return;
+      const t = hx.b.t;
+      const def = C.BUILD[t];
+      if (!def || def.kind === 'capital') return;
+      if (def.kind === 'producer') {
+        let amt = def.base + ((def.terrainBonus || {})[hx.t] || 0);
+        if (def.riverAdj) {
+          const hq = hx.q, hr = hx.r;
+          const nearRiver = C.HEX.neighbors(hq, hr).some(n => {
+            const nb = st.board[C.HEX.key(n.q, n.r)];
+            return nb && nb.t === 'river';
+          });
+          if (nearRiver) amt += def.riverAdj;
+        }
+        if (hasR('r_compass')) amt += 1;
+        if (leader.perks.producerFlatBuild && leader.perks.producerFlatBuild[t]) amt += leader.perks.producerFlatBuild[t];
+        if (crisis && crisis.id === 'drought' && (t === 'farm' || t === 'windmill') && hx.t !== 'river') amt -= (1 + (cs >= 2 ? 1 : 0));
+        if (hasR('r_acorn') && def.res === 'wood') amt += Math.floor(forests / 2);
+        producers.push({ key: k, t: t, res: def.res, amount: Math.max(0, amt) });
+      } else if (def.kind === 'consumer') {
+        consumers.push({ key: k, t: t, need: def.need });
+      }
+    });
+
+    const links = [];
+    consumers.forEach(c => {
+      const hx = st.board[c.key];
+      const reach = (link2 || hx.b.route) ? 2 : 1;
+      const linked = producers.filter(p => p.res === c.need && C.HEX.dist(C.HEX.parse(p.key), C.HEX.parse(c.key)) <= reach);
+      linked.forEach(p => links.push({ a: p.key, b: c.key, res: c.need }));
+      let count = linked.length + (hasR('r_feather') ? 1 : 0) + (hx.b.royal || 0);
+      const tier = Math.min(3, count);
+      c.links = linked.length;
+      c.tier = tier;
+    });
+
+    const inc = { grain: 0, wood: 0, iron: 0, gold: 0 };
+    producers.forEach(p => { inc[p.res] += p.amount; });
+
+    let prestige = 1; // 수도
+    inc.gold += 3;
+    let plague = 0;
+    if (crisis && crisis.id === 'plague') plague = Math.min(0.85, 0.25 + 0.1 * cs - 0.1 * chapels);
+    if (hasR('r_anvil') || leader.perks.buildMult) { /* 아래에서 처리 */ }
+    const flat = hasR('r_lantern') ? 2 : 0;
+    inc.gold += flat + (leader.perks.gold || 0);
+    if (hasR('r_crown')) prestige += 1;
+
+    consumers.forEach(c => {
+      const def = C.BUILD[c.t];
+      const mult = TIER_MULT[c.tier];
+      let out = {};
+      Object.keys(def.out).forEach(s => { out[s] = Math.round(def.out[s] * mult); });
+      // 지도자·유물 배율
+      const bm = Object.assign({}, leader.perks.buildMult || {});
+      if (hasR('r_scales')) bm.market = (bm.market || 1) * 1.5;
+      if (bm[c.t]) Object.keys(out).forEach(s => { out[s] = Math.round(out[s] * bm[c.t]); });
+      if (hasR('r_anvil') && c.t === 'forge') { out.gold = (out.gold || 0) + 1; }
+      if (plague > 0 && c.tier > 0) Object.keys(out).forEach(s => { out[s] = Math.max(0, Math.round(out[s] * (1 - plague))); });
+      if (st.famine && c.tier > 0) Object.keys(out).forEach(s => { out[s] = Math.max(0, Math.floor(out[s] / 2)); });
+      c.out = out;
+      inc.gold += out.gold || 0;
+      prestige += out.prestige || 0;
+    });
+
+    let upkeep = Math.max(0, Math.ceil(buildings / 2) - granaries) + (hasR('r_lantern') ? 0 : 0);
+    if (crisis && crisis.id === 'frost') upkeep += Math.max(0, 2 + cs - granaries);
+    upkeep = Math.max(0, upkeep);
+
+    const eco = {
+      inc: inc, prestige: prestige, upkeep: upkeep, defense: defense,
+      links: links, producers: producers, consumers: consumers,
+      buildings: buildings, link2: link2,
+      banditLoss: (crisis && crisis.id === 'bandit') ? Math.max(0, 3 + cs * 2 - defense * 2) : 0,
+      plague: plague
+    };
+    st.eco = eco;
+    return eco;
+  };
+
+  C.incomeLine = function (eco) {
+    const p = [];
+    if (eco.inc.grain) p.push((eco.inc.grain > 0 ? '+' : '') + eco.inc.grain + ' 식량');
+    if (eco.inc.wood) p.push('+' + eco.inc.wood + ' 목재');
+    if (eco.inc.iron) p.push('+' + eco.inc.iron + ' 철재');
+    if (eco.inc.gold) p.push('+' + eco.inc.gold + ' 금화');
+    if (eco.prestige) p.push('+' + eco.prestige + ' 명성');
+    return p.join(' · ');
+  };
+})(window.CAH);
