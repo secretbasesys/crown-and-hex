@@ -237,6 +237,7 @@ html, body {
   .panel { display: flex; flex-direction: column; width: 224px; padding: 10px; gap: 8px; background: rgba(12,20,14,.55); }
   #panelLeft { border-right: 1px solid rgba(120,140,110,.18); }
   #panelRight { border-left: 1px solid rgba(120,140,110,.18); width: 248px; }
+  #rankName { color: #f0d68a; font-weight: 800; letter-spacing: 0; font-size: 11px; }
   .panel h3 { margin: 0 0 4px; font-size: 11px; letter-spacing: .16em; color: #9fb894; font-weight: 700; }
   .cardPanel { background: rgba(30,44,32,.9); border: 1px solid #405a3c; padding: 8px; }
   .panelHead { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 10px; letter-spacing: .1em; color: #9fb894; margin-bottom: 5px; }

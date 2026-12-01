@@ -6,7 +6,7 @@ window.CAH = window.CAH || {};
 (function (C) {
   'use strict';
 
-  C.VERSION = '1.3.0';
+  C.VERSION = '1.4.0';
   C.RADIUS = 3;
 
   C.TERRAIN = {
@@ -277,6 +277,16 @@ window.CAH = window.CAH || {};
     { id: 'a_cards100', name: '백 장의 칙령', text: '카드를 100장 사용했습니다.' },
     { id: 'a_turn3', name: '한 턴 세 채', text: '한 턴에 건물 3채를 세웠습니다.' },
     { id: 'a_endless', name: '끝없는 개척', text: '무한 개척에서 30턴을 넘겼습니다.' }
+  ];
+
+  /* 왕국 등급 */
+  C.RANK = [
+    { at: 0, name: '개척지' },
+    { at: 20, name: '취락' },
+    { at: 50, name: '마을' },
+    { at: 90, name: '도시' },
+    { at: 140, name: '왕국' },
+    { at: 200, name: '대왕국' }
   ];
 
   /* 통계 기본값 */

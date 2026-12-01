@@ -246,6 +246,16 @@
     const pImg = $('#hudPrestige img');
     if (!pImg.getAttribute('src')) pImg.src = assetUrl('i_prestige');
     $('#hudPrestige b').textContent = fmt(st.prestige);
+    let rankIdx = 0;
+    C.RANK.forEach((r, i) => { if (st.prestige >= r.at) rankIdx = i; });
+    if (st.rankIdx == null) st.rankIdx = rankIdx;
+    if (rankIdx > st.rankIdx) {
+      st.rankIdx = rankIdx;
+      setTimeout(() => { toast('왕국이 ' + C.josa(C.RANK[rankIdx].name, '으로', '로') + ' 성장했습니다', 'good'); A.sfx('reward'); }, 300);
+    } else if (rankIdx < st.rankIdx) st.rankIdx = rankIdx;
+    $('#hudPrestige').title = '명성 · ' + C.RANK[rankIdx].name;
+    const rankEl = $('#rankName');
+    if (rankEl) rankEl.textContent = C.RANK[rankIdx].name;
     const sImg = $('#hudSeason img');
     sImg.src = assetUrl(season.icon);
     $('#hudSeason .sname').textContent = season.name;
@@ -326,7 +336,7 @@
     });
     $('#mobileDeck').textContent = '덱 ' + (st.deck.length + st.discard.length) + ' · 손패 ' + st.hand.length + '/' + C.handSize(st);
     const g = delta.grain;
-    $('#mobileIncome').innerHTML = '턴마다 금화 ' + signed(eco.inc.gold) + ' · 명성 ' + signed(eco.prestige) +
+    $('#mobileIncome').innerHTML = '<b style="color:#cfe3b8">' + C.RANK[st.rankIdx || 0].name + '</b> · 턴마다 금화 ' + signed(eco.inc.gold) + ' · 명성 ' + signed(eco.prestige) +
       ' · 식량 <span class="' + (g < 0 ? 'bad' : '') + '">' + signed(g) + '</span>' +
       ' (유지 -' + eco.upkeep + ')';
     if (st.crisis) {

@@ -245,6 +245,7 @@ html, body {
   .panel { display: flex; flex-direction: column; width: 224px; padding: 10px; gap: 8px; background: rgba(12,20,14,.55); }
   #panelLeft { border-right: 1px solid rgba(120,140,110,.18); }
   #panelRight { border-left: 1px solid rgba(120,140,110,.18); width: 248px; }
+  #rankName { color: #f0d68a; font-weight: 800; letter-spacing: 0; font-size: 11px; }
   .panel h3 { margin: 0 0 4px; font-size: 11px; letter-spacing: .16em; color: #9fb894; font-weight: 700; }
   .cardPanel { background: rgba(30,44,32,.9); border: 1px solid #405a3c; padding: 8px; }
   .panelHead { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 10px; letter-spacing: .1em; color: #9fb894; margin-bottom: 5px; }
@@ -623,7 +624,7 @@ html, body {
 
     <div id="stage">
       <aside id="panelLeft" class="panel">
-        <h3>왕국 연대기</h3>
+        <h3>왕국 연대기 <b id="rankName"></b></h3>
         <div id="logList" class="logList"></div>
         <div class="deckInfo" id="deckInfo"></div>
       </aside>
@@ -694,7 +695,7 @@ window.CAH = window.CAH || {};
 (function (C) {
   'use strict';
 
-  C.VERSION = '1.3.0';
+  C.VERSION = '1.4.0';
   C.RADIUS = 3;
 
   C.TERRAIN = {
@@ -965,6 +966,16 @@ window.CAH = window.CAH || {};
     { id: 'a_cards100', name: '백 장의 칙령', text: '카드를 100장 사용했습니다.' },
     { id: 'a_turn3', name: '한 턴 세 채', text: '한 턴에 건물 3채를 세웠습니다.' },
     { id: 'a_endless', name: '끝없는 개척', text: '무한 개척에서 30턴을 넘겼습니다.' }
+  ];
+
+  /* 왕국 등급 */
+  C.RANK = [
+    { at: 0, name: '개척지' },
+    { at: 20, name: '취락' },
+    { at: 50, name: '마을' },
+    { at: 90, name: '도시' },
+    { at: 140, name: '왕국' },
+    { at: 200, name: '대왕국' }
   ];
 
   /* 통계 기본값 */
@@ -2815,6 +2826,16 @@ window.CAH = window.CAH || {};
     const pImg = $('#hudPrestige img');
     if (!pImg.getAttribute('src')) pImg.src = assetUrl('i_prestige');
     $('#hudPrestige b').textContent = fmt(st.prestige);
+    let rankIdx = 0;
+    C.RANK.forEach((r, i) => { if (st.prestige >= r.at) rankIdx = i; });
+    if (st.rankIdx == null) st.rankIdx = rankIdx;
+    if (rankIdx > st.rankIdx) {
+      st.rankIdx = rankIdx;
+      setTimeout(() => { toast('왕국이 ' + C.josa(C.RANK[rankIdx].name, '으로', '로') + ' 성장했습니다', 'good'); A.sfx('reward'); }, 300);
+    } else if (rankIdx < st.rankIdx) st.rankIdx = rankIdx;
+    $('#hudPrestige').title = '명성 · ' + C.RANK[rankIdx].name;
+    const rankEl = $('#rankName');
+    if (rankEl) rankEl.textContent = C.RANK[rankIdx].name;
     const sImg = $('#hudSeason img');
     sImg.src = assetUrl(season.icon);
     $('#hudSeason .sname').textContent = season.name;
@@ -2895,7 +2916,7 @@ window.CAH = window.CAH || {};
     });
     $('#mobileDeck').textContent = '덱 ' + (st.deck.length + st.discard.length) + ' · 손패 ' + st.hand.length + '/' + C.handSize(st);
     const g = delta.grain;
-    $('#mobileIncome').innerHTML = '턴마다 금화 ' + signed(eco.inc.gold) + ' · 명성 ' + signed(eco.prestige) +
+    $('#mobileIncome').innerHTML = '<b style="color:#cfe3b8">' + C.RANK[st.rankIdx || 0].name + '</b> · 턴마다 금화 ' + signed(eco.inc.gold) + ' · 명성 ' + signed(eco.prestige) +
       ' · 식량 <span class="' + (g < 0 ? 'bad' : '') + '">' + signed(g) + '</span>' +
       ' (유지 -' + eco.upkeep + ')';
     if (st.crisis) {
