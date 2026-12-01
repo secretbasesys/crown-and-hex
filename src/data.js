@@ -6,7 +6,7 @@ window.CAH = window.CAH || {};
 (function (C) {
   'use strict';
 
-  C.VERSION = '1.4.1';
+  C.VERSION = '1.5.0';
   C.RADIUS = 3;
 
   C.TERRAIN = {
@@ -275,7 +275,7 @@ window.CAH = window.CAH || {};
     { id: 'a_routes', name: '길을 내다', text: '교역로를 3곳에 냈습니다.' },
     { id: 'a_reclaim', name: '폐허를 밟고', text: '폐허 3곳을 개간했습니다.' },
     { id: 'a_cards100', name: '백 장의 칙령', text: '카드를 100장 사용했습니다.' },
-    { id: 'a_turn3', name: '한 턴 세 채', text: '한 턴에 건물 3채를 세웠습니다.' },
+    { id: 'a_goal4', name: '사계절 목표', text: '한 판에서 계절 목표를 모두 달성했습니다.' },
     { id: 'a_endless', name: '끝없는 개척', text: '무한 개척에서 30턴을 넘겼습니다.' }
   ];
 

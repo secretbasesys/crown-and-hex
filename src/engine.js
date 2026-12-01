@@ -798,7 +798,7 @@
     if (st.stats.routes >= 3) unlock('a_routes');
     if (st.stats.reclaimed >= 3) unlock('a_reclaim');
     if ((m.cardsPlayed || 0) + st.stats.cardsPlayed >= 100) unlock('a_cards100');
-    if (st.stats.maxTurnBuilds >= 3) unlock('a_turn3');
+    if (st.stats.goalsMet >= 4) unlock('a_goal4');
     if (st.endless && st.turn > 30) unlock('a_endless');
     if (got.length) C.saveMeta();
     return got;
