@@ -417,6 +417,11 @@ html, body {
 .recRow .rgd.gA { background: #6f9448; }
 .recRow .rgd.gB { background: #557b9c; }
 .recRow .rgd.gC { background: #a35c4c; }
+.recRow .rbadge {
+  display: inline-block; margin-right: 4px; padding: 1px 5px;
+  background: #6f9448; color: #f4ffe8; font-size: 9.5px; font-weight: 900; letter-spacing: -.2px;
+  white-space: nowrap;
+}
 .recRow .btn { flex: 0 0 auto; }
 .dateRow { display: flex; gap: 5px; margin-bottom: 8px; flex-wrap: wrap; }
 .dateChip {

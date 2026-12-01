@@ -229,6 +229,7 @@
     const producers = [], consumers = [];
     let buildings = 0, granaries = 0, chapels = 0, tradePost = false, defense = 0, forests = 0;
     let guildCount = 0, shops = 0, harborCount = 0;
+    let shipyards = 0, smelters = 0, cathedrals = 0, mines = 0;
     const aqueducts = [];
     const tagCount = {};
     Object.keys(C.TAGS).forEach(t => { tagCount[t] = 0; });
@@ -245,6 +246,10 @@
       if (t === 'aqueduct') aqueducts.push(k);
       if (t === 'guild') guildCount++;
       if (t === 'harbor') harborCount++;
+      if (t === 'shipyard') shipyards++;
+      if (t === 'smelter') smelters++;
+      if (t === 'cathedral') cathedrals++;
+      if (t === 'mine') mines++;
       if (t === 'village' || t === 'market') shops++;
       if (hx.t === 'forest') forests++;
       defense += (C.BUILD[t].defense || 0);
@@ -252,6 +257,7 @@
     });
     defense += (st.bonus && st.bonus.defense) || 0;
     if (hasR('r_hammer')) defense += 2;
+    if (hasR('r_keystone')) defense += 1;
 
     /* 계열 시너지 */
     st.relics.forEach(id => {
@@ -346,6 +352,15 @@
       else if (p.res === 'defense') defense += n;
     });
     if (hasR('r_crown')) prestige += 1;
+    /* v2.8 — 고유 건물 묶음 유물 */
+    const portCount = shipyards + (tradePost ? 1 : 0) + harborCount;
+    if (hasR('r_beacon')) inc.gold += Math.min(6, portCount);
+    if (hasR('r_slag')) inc.iron += Math.min(6, mines + smelters);
+    if (hasR('r_altar')) prestige += Math.min(4, chapels);
+    if (hasR('r_keystone')) {
+      const uniques = (smelters > 0 ? 1 : 0) + (cathedrals > 0 ? 1 : 0) + (harborCount > 0 ? 1 : 0);
+      prestige += Math.min(3, uniques);
+    }
     if (leader.perks.defensePrestige) prestige += Math.floor(defense / leader.perks.defensePrestige);
 
     consumers.forEach(c => {
@@ -374,7 +389,7 @@
     });
 
     let upkeep = Math.max(0, Math.ceil(buildings / 2) - granaries) + (hasR('r_lantern') ? 0 : 0);
-    if (crisis && crisis.id === 'frost') upkeep += Math.max(0, 2 + cs - granaries - relief);
+    if (crisis && crisis.id === 'frost') upkeep += Math.max(0, 2 + cs - granaries - relief - (hasR('r_thaw') ? 1 : 0));
     upkeep += ((C.ASC[st.asc] || C.ASC[0]).upkeep || 0);
     if (hasR('r_well')) upkeep = Math.max(0, upkeep - 2);
     upkeep = Math.max(0, upkeep);
@@ -384,7 +399,7 @@
       links: links, producers: producers, consumers: consumers,
       buildings: buildings, link2: link2, relief: relief,
       syn: tagCount, synTier: synTier, harbors: harborCount,
-      banditLoss: (crisis && crisis.id === 'bandit') ? Math.max(0, 3 + cs * 2 - relief * 2 - defense * 2) : 0,
+      banditLoss: (crisis && crisis.id === 'bandit') ? Math.max(0, 3 + cs * 2 - relief * 2 - defense * 2 - (hasR('r_thaw') ? 3 : 0)) : 0,
       plague: plague
     };
     st.eco = eco;

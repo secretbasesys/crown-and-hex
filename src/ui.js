@@ -41,7 +41,9 @@
     d_muster: 'b_watch', d_vision: 'k_fate', d_reliquary: 'k_relic', d_junk: 'k_junk',
     d_demolish: 'k_demolish', d_irrigation: 'b_aqueduct', d_charter: 'i_crest', d_scholars: 'b_library',
     d_harbor: 'b_shipyard', d_levee: 'k_route', d_militia: 'b_watch', d_pilgrimage: 'k_festival',
-    d_windfall: 'i_gold', d_bridge: 'k_route', d_census: 'k_supply'
+    d_windfall: 'i_gold', d_bridge: 'k_route', d_census: 'k_supply',
+    d_consecrate: 'b_cathedral', d_dockyard: 'b_harbor', d_smelt: 'b_smelter',
+    d_procession: 'k_procession', d_patrol: 'k_patrol', d_tradefair: 'b_trade'
   };
   const DECREE_SUB = {
     d_harvest: '식량 +10', d_timber: '목재 +8', d_prospect: '철재 +6', d_subsidy: '금화 +14',
@@ -52,7 +54,9 @@
     d_demolish: '건물 철거', d_irrigation: '수로 + 목재3', d_charter: '길드회관 · 금화4',
     d_scholars: '도서관 · 명성3', d_harbor: '조선소 · 금화5', d_levee: '이번 계절 위기 -2',
     d_militia: '방어 +2', d_pilgrimage: '명성 +9', d_windfall: '금화+18 · 명성-2',
-    d_bridge: '강 → 초원', d_census: '카드 2장'
+    d_bridge: '강 → 초원', d_census: '카드 2장',
+    d_consecrate: '대성당 + 명성3', d_dockyard: '항구 + 금화6', d_smelt: '제련소 + 철재4',
+    d_procession: '명성5 · 위기-1', d_patrol: '방어1 · 위기-2', d_tradefair: '교역소 + 금화4'
   };
   const SHORT_OUT = {
     village: '식량 → 금화2·명성1', chapel: '식량 → 명성2', market: '목재 → 금화3',
@@ -139,8 +143,9 @@
     $('#verLine').textContent = 'v' + C.VERSION + ' · 오늘의 왕국 ' + C.todayKey().slice(5).replace('-', '.');
     const db = Math.max((m.dailyBest || {})[C.todayKey()] || 0, dailyTop(C.todayKey()));
     $('#btn-daily').textContent = '오늘의 왕국';
+    const eb = m.endlessBest || {};
     $('#metaLine').textContent = '왕국 ' + (m.games || 0) + '회 · 왕관 ' + (m.wins || 0) + '회 · 최고 명성 ' + fmt(m.bestPrestige || 0) +
-      (db ? ' · 오늘 ' + fmt(db) : '');
+      (eb.turn ? ' · 무한 ' + Math.max(0, eb.turn - 20) + '턴' : (db ? ' · 오늘 ' + fmt(db) : ''));
   }
 
   function dailyTop(key) {
@@ -301,7 +306,7 @@
     const sImg = $('#hudSeason img');
     sImg.src = assetUrl(season.icon);
     $('#hudSeason .sname').textContent = season.name;
-    $('#hudSeason .turn').textContent = st.endless ? ('무한 ' + st.turn + '턴') : (st.turn + ' / 20');
+    $('#hudSeason .turn').textContent = st.endless ? ('무한 ' + C.endlessDepth(st) + '턴 · ' + st.turn + '턴째') : (st.turn + ' / 20');
 
     /* 자원 */
     const row = $('#resRow'); row.innerHTML = '';
@@ -971,10 +976,14 @@
     const crest = el('div', 'gradeBadge g' + grade.g);
     crest.innerHTML = '<b>' + grade.g + '</b><span>' + esc(grade.name) + '</span>';
     head.appendChild(crest);
-    head.appendChild(el('div', 'bigP', fmt(r.prestige) + '<small> / ' + r.target + ' 명성</small>'));
-    head.appendChild(el('div', null, '<div style="font-size:15px;font-weight:900;margin-top:4px;color:' + (v ? '#3f6b2f' : '#8c3a2c') + '">' +
-      (v ? '왕관을 얻었습니다' : '왕관에 닿지 못했습니다') + '</div>' +
-      '<div style="font-size:10.5px;color:#5d4a2c;margin-top:3px">' + esc(C.LEADER[r.leader].name) + ' · 승천 ' + r.asc + ' · ' + r.turn + '턴 · ' + esc(r.rank || '') + '</div>'));
+    head.appendChild(el('div', 'bigP', r.endless
+      ? fmt(r.prestige) + '<small> 명성 · 목표 ' + r.target + ' 돌파</small>'
+      : fmt(r.prestige) + '<small> / ' + r.target + ' 명성</small>'));
+    const endDepth = r.depth != null ? r.depth : Math.max(0, r.turn - 20);
+    head.appendChild(el('div', null, '<div style="font-size:15px;font-weight:900;margin-top:4px;color:' + (r.endless || v ? '#3f6b2f' : '#8c3a2c') + '">' +
+      (r.endless ? '끝없는 개척 · 무한 ' + endDepth + '턴 도달' : (v ? '왕관을 얻었습니다' : '왕관에 닿지 못했습니다')) + '</div>' +
+      '<div style="font-size:10.5px;color:#5d4a2c;margin-top:3px">' + esc(C.LEADER[r.leader].name) + ' · 승천 ' + r.asc +
+      ' · ' + r.turn + '턴 · ' + esc(r.rank || '') + '</div>'));
     sheet.appendChild(head);
 
     const seedRow = el('div', 'seedRow');
@@ -1005,17 +1014,23 @@
       note.innerHTML = '오늘의 왕국 완주 · 기록이 저장되었습니다.';
       sheet.appendChild(note);
     }
-    const total = C.recordsFor(st.mode, C.todayKey()).length;
+    if (r.endless) {
+      const note = el('div', 'dailyNote');
+      note.innerHTML = '끝없는 개척 결산 · 도달 ' + r.turn + '턴, 최고 명성 <b>' + fmt((r.stats && r.stats.peakPrestige) || r.prestige) + '</b>이 기록에 남았습니다.';
+      sheet.appendChild(note);
+    }
+    const recMode = r.endless ? 'endless' : st.mode === 'daily' ? 'daily' : 'general';
+    const total = C.recordsFor(recMode, C.todayKey()).length;
     if (r.placement != null && r.placement >= 0) {
       const rec = el('div', 'recNote');
-      rec.innerHTML = '<b>' + (st.mode === 'daily' ? '오늘의 왕국' : '일반 왕국') + ' 기록 ' + (r.placement + 1) + '위</b>' +
+      rec.innerHTML = '<b>' + (recMode === 'endless' ? '끝없는 개척' : recMode === 'daily' ? '오늘의 왕국' : '일반 왕국') + ' 기록 ' + (r.placement + 1) + '위</b>' +
         ' · 총 ' + total + '건' + (r.placement === 0 ? ' · 1위입니다' : '');
       const view = el('button', 'linkBtn', '기록 보기');
-      view.addEventListener('click', () => { closeModal(); openRecords(st.mode === 'daily' ? 'daily' : 'general'); });
+      view.addEventListener('click', () => { closeModal(); openRecords(recMode); });
       rec.appendChild(view);
       sheet.appendChild(rec);
     }
-    if (!v) {
+    if (!v && !r.endless) {
       const tip = el('div', 'dailyNote');
       tip.innerHTML = '다음 판을 위한 조언: 소비 건물을 생산 건물과 붙여 <b>번영</b> 이상을 노리고, 겨울 전에 <b>곳간</b>과 식량을 확보하세요. 같은 계열 건물 3채로 <b>시너지</b>를 켜면 쉽습니다.';
       sheet.appendChild(tip);
@@ -1038,9 +1053,10 @@
 
     const row2 = el('div', 'sheetBtns');
     row2.style.marginTop = '7px';
-    const endless = el('button', 'btn ghost', '끝없는 개척');
+    const endless = el('button', 'btn ghost', r.endless ? '계속 개척' : '끝없는 개척');
     endless.addEventListener('click', () => {
       closeModal();
+      if (r.endless) { st.finished = false; st.phase = 'play'; st.endless = true; C.save(); renderAll(); toast('끝없는 개척을 이어 갑니다', 'good'); return; }
       C.continueEndless();
       renderAll();
       toast('끝없는 개척이 시작됩니다', 'good');
@@ -1056,8 +1072,10 @@
 
   function summaryText(r) {
     const grade = r.grade || C.gradeOf(r);
+    const endDepth = r.depth != null ? r.depth : Math.max(0, r.turn - 20);
     return '[크라운 앤 헥스] v' + C.VERSION + '\n' +
       '시드 ' + (r.seedText || '-') + ' · ' + C.LEADER[r.leader].name + ' · 승천 ' + r.asc + '\n' +
+      (r.endless ? '끝없는 개척 무한 ' + endDepth + '턴 · 최고 명성 ' + ((r.stats && r.stats.peakPrestige) || r.prestige) + '\n' : '') +
       '명성 ' + r.prestige + '/' + r.target + ' (' + grade.g + ' ' + grade.name + ') · ' + (r.rank || '') + '\n' +
       '건물 ' + r.buildings + ' · 황금기 ' + (r.golden != null ? r.golden : 0) + ' · 최대 연결 ' + (r.maxLinks || 0) + ' · 유물 ' + r.relics + '\n' +
       '계절 목표 ' + (r.stats ? r.stats.goalsMet : 0) + '/4 · ' + r.turn + '턴' + (r.victory ? ' · 왕관' : '') + '\n' +
@@ -1215,7 +1233,22 @@
     };
     mk('계속하기', closeModal, 'primary');
     mk('왕국 연대기', () => { closeModal(); openLogSheet(); });
-    mk('최고 기록', () => { closeModal(); openRecords(C.st && C.st.mode === 'daily' ? 'daily' : 'general'); });
+    mk('최고 기록', () => { closeModal(); openRecords(C.st && C.st.endless ? 'endless' : C.st && C.st.mode === 'daily' ? 'daily' : 'general'); });
+    if (st && st.endless) {
+      mk('끝없는 개척 결산', () => {
+        const root2 = openModal();
+        const sh = $('.sheet', root2);
+        sh.innerHTML = '<h2>끝없는 개척 결산</h2><p class="sub">지금까지의 개척을 기록에 남기고 왕국을 마무리합니다.</p>' +
+          '<div class="dailyNote">도달 ' + st.turn + '턴 (무한 ' + C.endlessDepth(st) + '턴) · 명성 ' + fmt(st.prestige) + ' · 최고 ' + fmt(st.stats.peakPrestige || st.prestige) + '</div>';
+        const btns = el('div', 'sheetBtns');
+        const no = el('button', 'btn ghost', '계속하기');
+        no.addEventListener('click', () => { closeModal(); openMenu(); });
+        const yes = el('button', 'btn primary', '결산하고 기록');
+        yes.addEventListener('click', () => { closeModal(); C.finishRun(); openResultModal(); });
+        btns.appendChild(no); btns.appendChild(yes);
+        sh.appendChild(btns);
+      });
+    }
     mk('유물 보기', () => { closeModal(); openRelicList(); });
     mk('도감', () => { closeModal(); openCodex(); });
     mk('업적', () => { closeModal(); openAch(); });
@@ -1391,9 +1424,11 @@
     const root = openModal();
     const sheet = $('.sheet', root);
     const paint = () => {
-      sheet.innerHTML = '<h2>최고 기록</h2><p class="sub">이 기기에 남은 왕국 기록입니다. 명성 순으로 상위 10건을 보여 줍니다.</p>';
+      sheet.innerHTML = '<h2>최고 기록</h2><p class="sub">' + (mode === 'endless'
+        ? '끝없는 개척에서 도달한 턴 순으로 상위 10건을 보여 줍니다.'
+        : '이 기기에 남은 왕국 기록입니다. 명성 순으로 상위 10건을 보여 줍니다.') + '</p>';
       const tabs = el('div', 'tabRow');
-      [['daily', '오늘의 왕국'], ['general', '일반 왕국']].forEach(d => {
+      [['daily', '오늘의 왕국'], ['general', '일반 왕국'], ['endless', '끝없는 개척']].forEach(d => {
         const b = el('button', 'tab' + (mode === d[0] ? ' on' : ''), d[1]);
         b.addEventListener('click', () => { mode = d[0]; dateKey = C.todayKey(); A.sfx('click'); paint(); });
         tabs.appendChild(b);
@@ -1417,19 +1452,29 @@
       if (!list.length) {
         sheet.appendChild(el('div', 'dailyNote', mode === 'daily'
           ? '이 날의 기록이 아직 없습니다. 오늘의 왕국에 도전해 보세요.'
-          : '아직 남긴 기록이 없습니다. 왕국을 하나 완주해 보세요.'));
+          : mode === 'endless'
+            ? '아직 끝없는 개척 기록이 없습니다. 왕관을 얻은 뒤 «끝없는 개척»으로 이어 가 보세요.'
+            : '아직 남긴 기록이 없습니다. 왕국을 하나 완주해 보세요.'));
       } else {
         const box = el('div', 'recList');
         list.forEach((e, i) => {
           const L = C.LEADER[e.leader] || C.LEADER.pioneer;
           const row = el('div', 'recRow' + (i === 0 ? ' top' : ''));
           const cell = el('div', 'rc');
-          cell.innerHTML = '<div class="rn"><span class="rk">' + (i + 1) + '</span> <b>' + esc(L.short) + '</b>' +
-            ' · 승천 ' + e.asc + ' <span class="rgd g' + esc(e.g) + '">' + esc(e.g) + '</span></div>' +
-            '<div class="rs">명성 ' + fmt(e.p) + ' / ' + e.target + ' · ' + esc(e.rank || '') + '</div>' +
-            '<div class="rs seed">' + esc(e.seed || '-') + '</div>';
+          if (mode === 'endless') {
+            cell.innerHTML = '<div class="rn"><span class="rk">' + (i + 1) + '</span> <b>' + esc(L.short) + '</b>' +
+              ' · 승천 ' + e.asc + '</div>' +
+              '<div class="rs"><span class="rbadge">무한 ' + (e.depth != null ? e.depth : Math.max(0, e.turn - 20)) + '턴</span>' +
+              '명성 ' + fmt(e.p) + ' · 최고 ' + fmt(e.best || e.p) + '</div>' +
+              '<div class="rs seed">' + esc(e.seed || '-') + ' · ' + esc(e.date || '') + '</div>';
+          } else {
+            cell.innerHTML = '<div class="rn"><span class="rk">' + (i + 1) + '</span> <b>' + esc(L.short) + '</b>' +
+              ' · 승천 ' + e.asc + ' <span class="rgd g' + esc(e.g) + '">' + esc(e.g) + '</span></div>' +
+              '<div class="rs">명성 ' + fmt(e.p) + ' / ' + e.target + ' · ' + esc(e.rank || '') + '</div>' +
+              '<div class="rs seed">' + esc(e.seed || '-') + '</div>';
+          }
           row.appendChild(cell);
-          if (mode === 'general' || e.date === C.todayKey()) {
+          if (mode !== 'daily' || e.date === C.todayKey()) {
             const go = el('button', 'btn small ghost', '도전');
             go.addEventListener('click', () => startFromRecord(e, mode));
             row.appendChild(go);

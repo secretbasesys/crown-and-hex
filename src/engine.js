@@ -234,7 +234,11 @@
     if (ch.cost) {
       ['gold', 'wood', 'iron', 'grain'].forEach(k => { if (ch.cost[k]) st.res[k] -= ch.cost[k]; });
     }
-    const msg = C.applyFx(st, ch.fx || {});
+    let msg = C.applyFx(st, ch.fx || {});
+    if (st.relics.indexOf('r_chainring') >= 0) {
+      st.res.gold += 6; st.prestige += 2;
+      msg = (msg ? msg + ', ' : '') + '연쇄의 고리 — 금화 +6·명성 +2';
+    }
     st.flags = st.flags || {};
     if (ch.flag) st.flags[ch.flag] = true;
     st.eventsSeen.push(def.id);
@@ -602,6 +606,16 @@
       case 'd_pilgrimage': st.prestige += 9; msg = '명성 +9'; break;
       case 'd_windfall': st.res.gold += 18; st.prestige = Math.max(0, st.prestige - 2); msg = '금화 +18, 명성 -2'; break;
       case 'd_census': C.drawCards(2); msg = '카드 2장을 뽑았습니다'; break;
+      case 'd_consecrate': st.hand.push('c_cathedral'); st.prestige += 3; msg = '대성당 1장, 명성 +3'; break;
+      case 'd_dockyard': st.hand.push('c_harbor'); st.res.gold += 6; msg = '항구 1장, 금화 +6'; break;
+      case 'd_smelt': st.hand.push('c_smelter'); st.res.iron += 4; msg = '제련소 1장, 철재 +4'; break;
+      case 'd_procession':
+        st.prestige += 5; st.crisisRelief = (st.crisisRelief || 0) + 1;
+        msg = '명성 +5, 이번 계절 위기 -1'; break;
+      case 'd_patrol':
+        st.bonus.defense += 1; st.crisisRelief = (st.crisisRelief || 0) + 2;
+        msg = '방어 +1, 이번 계절 위기 -2'; break;
+      case 'd_tradefair': st.hand.push('c_trade'); st.res.gold += 4; msg = '교역소 1장, 금화 +4'; break;
       case 'd_settlers':
         st.hand.push('c_village'); st.hand.push('c_village');
         msg = '손패에 마을 2장'; break;
@@ -677,7 +691,7 @@
     if (st.res.grain < upkeep) {
       famine = true;
       st.res.grain = 0;
-      st.prestige = Math.max(0, st.prestige - 4);
+      st.prestige = Math.max(0, st.prestige - (st.relics.indexOf('r_thaw') >= 0 ? 2 : 4));
       st.stats.famineCount++;
       st.famine = true;
     } else {
@@ -685,6 +699,7 @@
       st.famine = false;
     }
     st.stats.peakPrestige = Math.max(st.stats.peakPrestige, st.prestige);
+    if (st.endless) C.trackEndless(st);
 
     const seasonEnd = (st.turn % 5 === 0);
     st.pending = {
@@ -888,6 +903,10 @@
 
   /* ---------- 완주 ---------- */
   C.gradeOf = function (r) {
+    if (r.endless) {
+      const ratio = r.prestige / r.target;
+      return { g: ratio >= 1.5 ? 'S' : ratio >= 1.2 ? 'A' : 'B', name: '끝없는 왕국' };
+    }
     if (!r.victory) return { g: 'C', name: '미완의 왕국' };
     const ratio = r.prestige / r.target;
     if (ratio >= 1.5) return { g: 'S', name: '전설의 왕국' };
@@ -902,7 +921,7 @@
     const eco = st.eco || C.evaluate(st);
     C.trackEco(st, eco);
     const target = C.prestigeTarget(st);
-    const victory = st.prestige >= target;
+    const victory = st.endless ? false : st.prestige >= target;
     st.victory = victory;
     st.phase = 'over';
     let rankIdx = 0;
@@ -915,7 +934,14 @@
       rank: C.RANK[rankIdx].name, golden: st.stats.tier3Best, maxLinks: st.stats.maxLinks || 0
     };
     st.result.grade = C.gradeOf(st.result);
-    st.result.placement = C.recordRun(st, st.result);
+    if (st.endless) {
+      st.result.endless = true;
+      st.result.depth = C.endlessDepth(st);
+      C.trackEndless(st);
+      st.result.placement = C.recordEndless(st, st.result);
+    } else {
+      st.result.placement = C.recordRun(st, st.result);
+    }
     st.recordPlacement = st.result.placement;
     const m = C.meta;
     m.games++;
@@ -943,11 +969,39 @@
   };
   C.recordsFor = function (mode, dateKey) {
     const m = C.meta;
-    if (!m.records) m.records = { daily: {}, general: [] };
+    if (!m.records) m.records = { daily: {}, general: [], endless: [] };
     if (!m.records.daily) m.records.daily = {};
     if (!m.records.general) m.records.general = [];
+    if (!m.records.endless) m.records.endless = [];
     if (mode === 'daily') return m.records.daily[dateKey || C.todayKey()] || [];
+    if (mode === 'endless') return m.records.endless;
     return m.records.general;
+  };
+
+  /* 끝없는 개척 — 도달 턴과 최고 명성을 따로 남긴다 */
+  C.endlessDepth = function (st) { return Math.max(0, (st.turn || 21) - 20); };
+  C.trackEndless = function (st) {
+    const m = C.meta;
+    if (!m.endlessBest) m.endlessBest = { turn: 0, prestige: 0, leader: '', seed: '' };
+    const b = m.endlessBest;
+    let dirty = false;
+    if (st.turn > (b.turn || 0)) { b.turn = st.turn; b.leader = st.leader; b.seed = st.seedText || ''; dirty = true; }
+    if (st.prestige > (b.prestige || 0)) { b.prestige = st.prestige; dirty = true; }
+    if (dirty) C.saveMeta();
+  };
+  C.recordEndless = function (st, r) {
+    const m = C.meta;
+    const list = C.recordsFor('endless');
+    const entry = {
+      seed: r.seedText || '', leader: r.leader, asc: r.asc, turn: r.turn, depth: C.endlessDepth(st),
+      p: r.prestige, best: (r.stats && r.stats.peakPrestige) || r.prestige,
+      date: C.todayKey(), ts: Date.now(), mode: st.mode
+    };
+    list.push(entry);
+    list.sort((a, b) => (b.turn - a.turn) || (b.p - a.p) || (b.best - a.best));
+    while (list.length > 30) list.pop();
+    C.saveMeta();
+    return list.indexOf(entry);
   };
   C.dailyDates = function () {
     const d = (C.meta.records && C.meta.records.daily) || {};
@@ -999,7 +1053,7 @@
     const unlock = (id) => {
       if (m.ach.indexOf(id) < 0) { m.ach.push(id); got.push(id); }
     };
-    if (st.finished) unlock('a_first');
+    if (st.finished && !st.endless) unlock('a_first');
     if (st.victory) {
       unlock('a_win');
       if (st.mode === 'daily') unlock('a_daily');
@@ -1027,6 +1081,9 @@
     if ((m.cardsPlayed || 0) + st.stats.cardsPlayed >= 100) unlock('a_cards100');
     if (st.stats.goalsMet >= 4) unlock('a_goal4');
     if (st.endless && st.turn > 30) unlock('a_endless');
+    if (st.endless && st.turn >= 40) unlock('a_endless20');
+    if (st.endless && st.turn >= 60) unlock('a_endless40');
+    if (st.endless && (st.stats.peakPrestige >= 400 || st.prestige >= 400)) unlock('a_endless_p400');
     if ((st.stats.events || 0) >= 1) unlock('a_ev1');
     if ((st.stats.events || 0) >= 4) unlock('a_ev4');
     const synOn = C.SYNERGY.filter(s => C.tagCount(st, s.id) >= s.at[0]).length;
@@ -1035,7 +1092,7 @@
     if (st.stats.tier3Best >= 7) unlock('a_t3_7');
     if (st.stats.peakPrestige >= 300 || st.prestige >= 300) unlock('a_p300');
     if (st.victory && st.asc >= 8) unlock('a_asc8');
-    if (st.result && st.result.grade) {
+    if (st.result && st.result.grade && !st.endless) {
       if (st.result.grade.g === 'A' || st.result.grade.g === 'S') unlock('a_grade_a');
       if (st.result.grade.g === 'S') unlock('a_grade_s');
     }
@@ -1044,6 +1101,7 @@
     if (lwAll.length >= 7) unlock('a_leader7');
     if ((m.retries || 0) >= 1) unlock('a_retry');
     if (st.relics.length >= 28) unlock('a_r28');
+    if (st.relics.length >= 34) unlock('a_r34');
     if (st.victory && st.asc >= 6) unlock('a_asc6');
     if ((st.stats.chains || 0) >= 1) unlock('a_chain');
     if (['smelter', 'cathedral', 'harbor'].every(t => Object.keys(st.board).some(k => st.board[k].b && st.board[k].b.t === t))) unlock('a_new3');

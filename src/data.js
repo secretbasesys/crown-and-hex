@@ -6,7 +6,7 @@ window.CAH = window.CAH || {};
 (function (C) {
   'use strict';
 
-  C.VERSION = '2.7.1';
+  C.VERSION = '2.8.0';
   C.RADIUS = 3;
 
   C.TERRAIN = {
@@ -240,6 +240,13 @@ window.CAH = window.CAH || {};
   D('d_windfall', '횡재', '금화 +18을 얻지만 명성 -2.');
   D('d_bridge', '다리 놓기', '강 하나를 초원으로 바꿉니다.', 'common', 'river');
   D('d_census', '호구 조사', '카드를 2장 뽑습니다.');
+  /* v2.8 — 고유 건물·위기를 잇는 칙령 6종 */
+  D('d_consecrate', '축성', '손패에 대성당 카드 1장을 더하고 명성 +3을 얻습니다.', 'rare');
+  D('d_dockyard', '부두 확장', '손패에 항구 카드 1장을 더하고 금화 +6을 얻습니다.', 'rare');
+  D('d_smelt', '용광로 점화', '손패에 제련소 카드 1장을 더하고 철재 +4를 얻습니다.', 'rare');
+  D('d_procession', '성상 행렬', '명성 +5를 얻고 이번 계절 위기 강도를 1 낮춥니다.', 'rare');
+  D('d_patrol', '국경 순찰', '방어 +1을 얻고 이번 계절 위기 강도를 2 낮춥니다.', 'rare');
+  D('d_tradefair', '상설 시장', '손패에 교역소 카드 1장을 더하고 금화 +4를 얻습니다.', 'rare');
   C.CARD.d_pilgrimage.cost = { gold: 7 };
   C.CARD.d_levee.cost = { gold: 8 };
   C.CARD.d_militia.cost = { gold: 6 };
@@ -249,6 +256,12 @@ window.CAH = window.CAH || {};
   C.CARD.d_harbor.cost = { gold: 5 };
   C.CARD.d_bridge.cost = { gold: 3, wood: 3 };
   C.CARD.d_festival.cost = { gold: 6 };
+  C.CARD.d_consecrate.cost = { gold: 8 };
+  C.CARD.d_dockyard.cost = { gold: 5 };
+  C.CARD.d_smelt.cost = { gold: 6 };
+  C.CARD.d_procession.cost = { gold: 6 };
+  C.CARD.d_patrol.cost = { gold: 8 };
+  C.CARD.d_tradefair.cost = { gold: 6 };
 
   C.CARD_LIST = Object.keys(C.CARD);
 
@@ -282,7 +295,14 @@ window.CAH = window.CAH || {};
     r_grimoire:  { name: '마도서', icon: 'r_grimoire', rarity: 'epic', tag: 'arcane', text: '마도 건물을 두 채 더 센 것으로 칩니다 (마도 시너지에 +2).', fx: { tagBonus: { arcane: 2 } } },
     r_well:      { name: '마을 우물', icon: 'r_well', rarity: 'common', text: '식량 유지비가 2 줄어듭니다.', fx: { upkeep: -2 } },
     r_cart:      { name: '손수레', icon: 'r_cart', rarity: 'rare', text: '건물을 세울 때 목재 비용이 2 줄어듭니다.', fx: { woodDiscount: 2 } },
-    r_seedbank:  { name: '종자 창고', icon: 'r_seedbank', rarity: 'rare', text: '계절이 바뀔 때마다 식량 +8을 얻습니다.', fx: { seasonGrain: 8 } }
+    r_seedbank:  { name: '종자 창고', icon: 'r_seedbank', rarity: 'rare', text: '계절이 바뀔 때마다 식량 +8을 얻습니다.', fx: { seasonGrain: 8 } },
+    /* v2.8 — 고유 건물·연쇄·위기를 잇는 유물 6종 */
+    r_altar:     { name: '성소의 향', icon: 'r_altar', rarity: 'rare', tag: 'faith', text: '예배당 하나마다 명성 +1 (최대 +4).', fx: { perChapel: { prestige: 1, max: 4 } } },
+    r_beacon:    { name: '항만 등대', icon: 'r_beacon', rarity: 'rare', tag: 'commerce', text: '항구·조선소·교역소 하나마다 금화 +1 (최대 +6).', fx: { perPort: { gold: 1, max: 6 } } },
+    r_slag:      { name: '제련 슬래그', icon: 'r_slag', rarity: 'rare', tag: 'military', text: '광산·제련소 하나마다 철재 +1 (최대 +6).', fx: { perForge: { iron: 1, max: 6 } } },
+    r_chainring: { name: '연쇄의 고리', icon: 'r_chainring', rarity: 'epic', text: '돌발 사건을 해결할 때마다 금화 +6·명성 +2을 얻습니다.', fx: { eventBonus: { gold: 6, prestige: 2 } } },
+    r_thaw:      { name: '해빙의 부적', icon: 'r_thaw', rarity: 'rare', text: '산적 피해 -3, 한파 유지비 -1, 궁핍 명성 손실 -2.', fx: { banditReduce: 3, frostReduce: 1, famineReduce: 2 } },
+    r_keystone:  { name: '왕국의 주춧돌', icon: 'r_keystone', rarity: 'epic', text: '제련소·대성당·항구 하나마다 명성 +1 (최대 +3), 방어 +1.', fx: { perUnique: { prestige: 1, max: 3 }, defense: 1 } }
   };
 
   /* 왕국 계절 사건 */
@@ -577,11 +597,11 @@ window.CAH = window.CAH || {};
     { no: 1, name: '흉년', desc: '시작 금화 -5, 목표 명성 +15.', goal: 15, crisis: 0, start: 5, junk: 0 },
     { no: 2, name: '마른 땅', desc: '목표 +30, 계절 위기 강도 +1.', goal: 30, crisis: 1, start: 5, junk: 0 },
     { no: 3, name: '가난한 왕국', desc: '시작 자원 -20%, 목표 +45, 위기 +1.', goal: 45, crisis: 1, start: 10, junk: 0 },
-    { no: 4, name: '부패한 장부', desc: '목표 +60, 위기 +1, 덱에 쓸모없는 장부 1장, 시작 자원 -8%.', goal: 60, crisis: 1, start: 8, junk: 1 },
-    { no: 5, name: '몰락의 왕관', desc: '목표 +80, 위기 +2, 시작 자원 -14%, 장부 2장.', goal: 80, crisis: 2, start: 14, junk: 2 },
-    { no: 6, name: '가중 세금', desc: '목표 +95, 위기 +3, 장부 2장, 식량 유지비 +1.', goal: 95, crisis: 3, start: 14, junk: 2, upkeep: 1 },
-    { no: 7, name: '긴 겨울', desc: '목표 +105, 위기 +3, 장부 2장, 식량 유지비 +2.', goal: 105, crisis: 3, start: 16, junk: 2, upkeep: 2 },
-    { no: 8, name: '최후의 왕국', desc: '목표 +130, 위기 +3, 장부 3장, 식량 유지비 +2, 시작 자원 -14%.', goal: 130, crisis: 3, start: 14, junk: 3, upkeep: 2 }
+    { no: 4, name: '부패한 장부', desc: '목표 +95, 위기 +1, 덱에 쓸모없는 장부 1장, 시작 자원 -8%.', goal: 95, crisis: 1, start: 8, junk: 1 },
+    { no: 5, name: '몰락의 왕관', desc: '목표 +125, 위기 +2, 시작 자원 -14%, 장부 2장.', goal: 125, crisis: 2, start: 14, junk: 2 },
+    { no: 6, name: '가중 세금', desc: '목표 +140, 위기 +3, 장부 2장, 식량 유지비 +1.', goal: 140, crisis: 3, start: 14, junk: 2, upkeep: 1 },
+    { no: 7, name: '긴 겨울', desc: '목표 +155, 위기 +3, 장부 2장, 식량 유지비 +2.', goal: 155, crisis: 3, start: 16, junk: 2, upkeep: 2 },
+    { no: 8, name: '최후의 왕국', desc: '목표 +190, 위기 +3, 장부 3장, 식량 유지비 +2, 시작 자원 -27%.', goal: 190, crisis: 3, start: 22, junk: 3, upkeep: 2 }
   ];
 
   /* 업적 */
@@ -621,12 +641,16 @@ window.CAH = window.CAH || {};
     { id: 'a_grade_s', name: '전설의 왕국', text: '결산 등급 S를 받았습니다.' },
     { id: 'a_leader5', name: '다섯 통치자', text: '지도자 다섯 명으로 각각 승리했습니다.' },
     { id: 'a_retry', name: '같은 시드로', text: '같은 시드로 다시 도전했습니다.' },
-    { id: 'a_r28', name: '빈틈없는 보관소', text: '유물 28종을 모두 모았습니다.' },
+    { id: 'a_r28', name: '빈틈없는 보관소', text: '유물 28종 이상을 모았습니다.' },
+    { id: 'a_r34', name: '모든 유물', text: '유물 34종을 모두 모았습니다.' },
     { id: 'a_asc6', name: '무거운 세금을 넘어', text: '승천 6 이상에서 왕관을 얻었습니다.' },
     { id: 'a_leader7', name: '일곱 통치자', text: '지도자 일곱 명으로 각각 승리했습니다.' },
     { id: 'a_chain', name: '인과의 실타래', text: '앞선 선택이 부른 후속 사건을 해결했습니다.' },
     { id: 'a_new3', name: '새로운 영지', text: '한 판에 제련소·대성당·항구를 모두 세웠습니다.' },
-    { id: 'a_rec1', name: '이름을 올리다', text: '최고 기록 1위에 올랐습니다.' }
+    { id: 'a_rec1', name: '이름을 올리다', text: '최고 기록 1위에 올랐습니다.' },
+    { id: 'a_endless20', name: '지평선 너머', text: '끝없는 개척에서 무한 20턴(40턴)에 도달했습니다.' },
+    { id: 'a_endless40', name: '끝없는 왕국', text: '끝없는 개척에서 무한 40턴(60턴)에 도달했습니다.' },
+    { id: 'a_endless_p400', name: '무한의 왕관', text: '끝없는 개척에서 명성 400을 넘겼습니다.' }
   ];
 
   /* 왕국 등급 */
@@ -644,7 +668,8 @@ window.CAH = window.CAH || {};
     v: 1, games: 0, wins: 0, bestPrestige: 0, bestTurn: 0,
     leadersWon: {}, ascWon: {}, relicsSeen: [], ach: [],
     dailyBest: {}, cardsPlayed: 0, buildingsBuilt: 0, retries: 0,
-    records: { daily: {}, general: [] },
+    records: { daily: {}, general: [], endless: [] },
+    endlessBest: { turn: 0, prestige: 0, leader: '', seed: '' },
     sound: true
   };
 })(window.CAH);
