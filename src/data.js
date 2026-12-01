@@ -6,7 +6,7 @@ window.CAH = window.CAH || {};
 (function (C) {
   'use strict';
 
-  C.VERSION = '3.1.0';
+  C.VERSION = '3.2.0';
   C.RADIUS = 3;
 
   C.TERRAIN = {
@@ -302,7 +302,11 @@ window.CAH = window.CAH || {};
     r_slag:      { name: '제련 슬래그', icon: 'r_slag', rarity: 'rare', tag: 'military', text: '광산·제련소 하나마다 철재 +1 (최대 +6).', fx: { perForge: { iron: 1, max: 6 } } },
     r_chainring: { name: '연쇄의 고리', icon: 'r_chainring', rarity: 'epic', text: '돌발 사건을 해결할 때마다 금화 +6·명성 +2을 얻습니다.', fx: { eventBonus: { gold: 6, prestige: 2 } } },
     r_thaw:      { name: '해빙의 부적', icon: 'r_thaw', rarity: 'rare', text: '산적 피해 -3, 한파 유지비 -1, 궁핍 명성 손실 -2.', fx: { banditReduce: 3, frostReduce: 1, famineReduce: 2 } },
-    r_keystone:  { name: '왕국의 주춧돌', icon: 'r_keystone', rarity: 'epic', text: '제련소·대성당·항구 하나마다 명성 +1 (최대 +3), 방어 +1.', fx: { perUnique: { prestige: 1, max: 3 }, defense: 1 } }
+    r_keystone:  { name: '왕국의 주춧돌', icon: 'r_keystone', rarity: 'epic', text: '제련소·대성당·항구 하나마다 명성 +1 (최대 +3), 방어 +1.', fx: { perUnique: { prestige: 1, max: 3 }, defense: 1 } },
+    /* v3.2 — 끝없는 개척 전용 유물 3종 (무한 드래프트·사건에서만 나온다) */
+    r_sigil:     { name: '제국의 인장', icon: 'r_sigil', rarity: 'epic', tag: 'military', endlessOnly: true, text: '매 턴 금화 +3, 군사 건물 2곳마다 방어 +1 (최대 +5).', fx: { gold: 3, perTag: { tag: 'military', per: 2, res: 'defense', max: 5 } } },
+    r_horn:      { name: '황금의 뿔피리', icon: 'r_horn', rarity: 'epic', tag: 'commerce', endlessOnly: true, text: '황금기 소비 건물 하나마다 명성 +1 (최대 +4).', fx: { perTier3: { res: 'prestige', amount: 1, max: 4 } } },
+    r_bulwark:   { name: '불굴의 성벽', icon: 'r_bulwark', rarity: 'rare', tag: 'military', endlessOnly: true, text: '방어 +4, 산적 피해 -3, 한파 유지비 -1.', fx: { defense: 4, banditReduce: 3, frostReduce: 1 } }
   };
 
   /* 왕국 계절 사건 */
@@ -731,7 +735,7 @@ window.CAH = window.CAH || {};
     { id: 'a_leader5', name: '다섯 통치자', text: '지도자 다섯 명으로 각각 승리했습니다.' },
     { id: 'a_retry', name: '같은 시드로', text: '같은 시드로 다시 도전했습니다.' },
     { id: 'a_r28', name: '빈틈없는 보관소', text: '유물 28종 이상을 모았습니다.' },
-    { id: 'a_r34', name: '모든 유물', text: '유물 34종을 모두 모았습니다.' },
+    { id: 'a_r34', name: '모든 유물', text: '한 판에서 유물 34종을 모았습니다.' },
     { id: 'a_asc6', name: '무거운 세금을 넘어', text: '승천 6 이상에서 왕관을 얻었습니다.' },
     { id: 'a_leader7', name: '일곱 통치자', text: '지도자 일곱 명으로 각각 승리했습니다.' },
     { id: 'a_leader9', name: '아홉 통치자', text: '지도자 아홉 명으로 각각 승리했습니다.' },
@@ -740,7 +744,11 @@ window.CAH = window.CAH || {};
     { id: 'a_rec1', name: '이름을 올리다', text: '최고 기록 1위에 올랐습니다.' },
     { id: 'a_endless20', name: '지평선 너머', text: '끝없는 개척에서 무한 20턴(40턴)에 도달했습니다.' },
     { id: 'a_endless40', name: '끝없는 왕국', text: '끝없는 개척에서 무한 40턴(60턴)에 도달했습니다.' },
-    { id: 'a_endless_p400', name: '무한의 왕관', text: '끝없는 개척에서 명성 400을 넘겼습니다.' }
+    { id: 'a_endless_p400', name: '무한의 왕관', text: '끝없는 개척에서 명성 400을 넘겼습니다.' },
+    { id: 'a_endless60', name: '대제국의 시대', text: '끝없는 개척에서 무한 60턴(80턴)에 도달했습니다.' },
+    { id: 'a_endless80', name: '끝나지 않는 왕국', text: '끝없는 개척에서 무한 80턴(100턴)에 도달했습니다.' },
+    { id: 'a_imperial', name: '제국의 유물', text: '끝없는 개척 전용 유물 세 가지를 모두 모았습니다.' },
+    { id: 'a_endless_ev', name: '제국의 연대기', text: '끝없는 개척 전용 사건 다섯 가지를 모두 해결했습니다.' }
   ];
 
   /* 왕국 등급 */

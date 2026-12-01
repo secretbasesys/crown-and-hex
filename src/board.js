@@ -149,9 +149,9 @@
     return base + deep;
   };
   /* 산적 피해 — 끝없는 개척 60턴 이후에는 방어로 완전히 지울 수 없다(최소 25%). */
-  C.banditLossOf = function (st, cs, relief, defense, thaw) {
+  C.banditLossOf = function (st, cs, relief, defense, reduce) {
     const base = 3 + cs * 2;
-    let loss = Math.max(0, base - relief * 2 - defense * 2 - (thaw ? 3 : 0));
+    let loss = Math.max(0, base - relief * 2 - defense * 2 - (reduce || 0));
     if (st && st.endless && (st.turn || 0) >= 61) loss = Math.max(Math.round(base * 0.25), loss);
     return loss;
   };
@@ -239,6 +239,7 @@
 
   C.evaluate = function (st) {
     const hasR = (id) => st.relics.indexOf(id) >= 0;
+    const relicFx = (k) => st.relics.reduce((n, id) => n + (((C.RELIC[id] || {}).fx || {})[k] || 0), 0);
     const leader = C.LEADER[st.leader];
     const keys = Object.keys(st.board);
     const producers = [], consumers = [];
@@ -271,8 +272,7 @@
       (C.BUILD[t].tags || []).forEach(tg => { if (tagCount[tg] != null) tagCount[tg]++; });
     });
     defense += (st.bonus && st.bonus.defense) || 0;
-    if (hasR('r_hammer')) defense += 2;
-    if (hasR('r_keystone')) defense += 1;
+    defense += relicFx('defense');
 
     /* 계열 시너지 */
     st.relics.forEach(id => {
@@ -346,7 +346,7 @@
     inc.gold += 3;
     let plague = 0;
     if (crisis && crisis.id === 'plague') plague = Math.min(0.85, Math.max(0, 0.25 + 0.1 * cs - 0.1 * chapels - 0.12 * relief));
-    const flat = hasR('r_lantern') ? 2 : 0;
+    const flat = relicFx('gold');
     inc.gold += flat + (leader.perks.gold || 0) + ((st.bonus && st.bonus.gold) || 0);
     inc.grain += (leader.perks.grain || 0);
     if (guildCount) inc.gold += guildCount * shops;
@@ -403,10 +403,22 @@
       prestige += out.prestige || 0;
     });
 
+    /* v3.2 — 황금기 수에 비례하는 유물 (황금의 뿔피리 등) */
+    st.relics.forEach(id => {
+      const fx = (C.RELIC[id] && C.RELIC[id].fx) || {};
+      if (!fx.perTier3) return;
+      const p = fx.perTier3;
+      const n = Math.min(p.max || 9, consumers.filter(c => c.tier >= 3).length);
+      if (!n) return;
+      if (p.res === 'prestige') prestige += n * (p.amount || 1);
+      else if (p.res === 'gold') inc.gold += n * (p.amount || 1);
+      else if (p.res === 'grain') inc.grain += n * (p.amount || 1);
+    });
+
     let upkeep = Math.max(0, Math.ceil(buildings / 2) - granaries) + (hasR('r_lantern') ? 0 : 0);
-    if (crisis && crisis.id === 'frost') upkeep += Math.max(0, 2 + cs - granaries - relief - (hasR('r_thaw') ? 1 : 0));
+    if (crisis && crisis.id === 'frost') upkeep += Math.max(0, 2 + cs - granaries - relief - relicFx('frostReduce'));
     upkeep += ((C.ASC[st.asc] || C.ASC[0]).upkeep || 0);
-    if (hasR('r_well')) upkeep = Math.max(0, upkeep - 2);
+    upkeep = Math.max(0, upkeep + relicFx('upkeep'));
     upkeep = Math.max(0, upkeep);
 
     const eco = {
@@ -414,7 +426,7 @@
       links: links, producers: producers, consumers: consumers,
       buildings: buildings, link2: link2, relief: relief,
       syn: tagCount, synTier: synTier, harbors: harborCount,
-      banditLoss: (crisis && crisis.id === 'bandit') ? C.banditLossOf(st, cs, relief, defense, hasR('r_thaw')) : 0,
+      banditLoss: (crisis && crisis.id === 'bandit') ? C.banditLossOf(st, cs, relief, defense, relicFx('banditReduce')) : 0,
       plague: plague
     };
     st.eco = eco;

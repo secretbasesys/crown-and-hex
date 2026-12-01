@@ -175,6 +175,7 @@ html, body {
   cursor: pointer;
 }
 .crisisChip .dot { width: 7px; height: 7px; background: #ff8a63; box-shadow: 0 0 6px #ff8a63; }
+.crisisChip .pow { font-style: normal; font-size: 9px; font-weight: 900; color: #ffe2c8; background: rgba(255,138,99,.22); border: 1px solid rgba(255,138,99,.35); padding: 0 4px; }
 
 /* ---------------- 무대 ---------------- */
 #stage {

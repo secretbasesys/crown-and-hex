@@ -90,6 +90,10 @@ with sync_playwright() as p:
         }""")
         pg.wait_for_timeout(300)
         rec['endlessGoal'] = pg.evaluate("() => ({ text: CAH.st.goal.text, kind: CAH.st.goal.kind, endless: CAH.st.goal.endless })")
+        pg.evaluate("() => { CAH.st.turn = 61; CAH.UI.refresh(); }")
+        pg.wait_for_timeout(200)
+        rec['crisisPow'] = pg.evaluate("() => ({ chip: (document.querySelector('#crisisMiniPow')||{}).textContent, hidden: (document.querySelector('#crisisMiniPow')||{classList:{contains:()=>true}}).classList.contains('hidden'), counter: (document.querySelector('#crisisCounter')||{}).textContent })")
+        pg.screenshot(path=f'{OUT}/{tag}_05b_crisis_pow.png')
         pg.screenshot(path=f'{OUT}/{tag}_05_endless_hud.png')
 
         # 60턴 이후 목표

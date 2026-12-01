@@ -231,7 +231,7 @@
     if (fx.relic) {
       let id = fx.relic;
       if (id === 'random') {
-        const pool = Object.keys(C.RELIC).filter(r => st.relics.indexOf(r) < 0);
+        const pool = Object.keys(C.RELIC).filter(r => st.relics.indexOf(r) < 0 && (!C.RELIC[r].endlessOnly || st.endless));
         if (pool.length) {
           const rng = C.rng((st.seed ^ (st.turn * 8101 + st.relics.length * 131)) >>> 0);
           id = pool[Math.floor(rng() * pool.length)];
@@ -664,7 +664,7 @@
         st.prestige = Math.max(0, st.prestige - 3); msg = '자원 +4씩, 명성 -3'; break;
       case 'd_muster': st.hand.push('c_watch'); st.res.gold += 4; msg = '망루 1장, 금화 +4'; break;
       case 'd_reliquary': {
-        const pool = Object.keys(C.RELIC).filter(r => st.relics.indexOf(r) < 0);
+        const pool = Object.keys(C.RELIC).filter(r => st.relics.indexOf(r) < 0 && (!C.RELIC[r].endlessOnly || st.endless));
         if (pool.length) {
           const rng = C.rng((st.seed ^ (st.turn * 4001 + st.relics.length * 97)) >>> 0);
           const got = pool[Math.floor(rng() * pool.length)];
@@ -728,7 +728,8 @@
     if (st.res.grain < upkeep) {
       famine = true;
       st.res.grain = 0;
-      st.prestige = Math.max(0, st.prestige - (st.relics.indexOf('r_thaw') >= 0 ? 2 : 4));
+      const famineCut = st.relics.reduce((n, id) => n + (((C.RELIC[id] || {}).fx || {}).famineReduce || 0), 0);
+      st.prestige = Math.max(0, st.prestige - Math.max(0, 4 - famineCut));
       st.stats.famineCount++;
       st.famine = true;
     } else {
@@ -825,7 +826,7 @@
     const rng = C.rng((st.seed ^ (st.turn * 15731 + (reason === 'extra' ? 7 : 0))) >>> 0);
     const opts = [];
     const ownedRelics = st.relics.slice();
-    const relicPool = Object.keys(C.RELIC).filter(r => ownedRelics.indexOf(r) < 0);
+    const relicPool = Object.keys(C.RELIC).filter(r => ownedRelics.indexOf(r) < 0 && (!C.RELIC[r].endlessOnly || st.endless));
     const forceRelic = (st.turn % 5 === 0) && relicPool.length > 0;
 
     for (let i = 0; i < n; i++) {
@@ -1121,6 +1122,10 @@
     if (st.endless && st.turn >= 40) unlock('a_endless20');
     if (st.endless && st.turn >= 60) unlock('a_endless40');
     if (st.endless && (st.stats.peakPrestige >= 400 || st.prestige >= 400)) unlock('a_endless_p400');
+    if (st.endless && st.turn >= 80) unlock('a_endless60');
+    if (st.endless && st.turn >= 100) unlock('a_endless80');
+    if (['r_sigil', 'r_horn', 'r_bulwark'].every(r => st.relics.indexOf(r) >= 0)) unlock('a_imperial');
+    if (C.EVENT.filter(e => e.endlessMin).every(e => st.eventsSeen.indexOf(e.id) >= 0)) unlock('a_endless_ev');
     if ((st.stats.events || 0) >= 1) unlock('a_ev1');
     if ((st.stats.events || 0) >= 4) unlock('a_ev4');
     const synOn = C.SYNERGY.filter(s => C.tagCount(st, s.id) >= s.at[0]).length;

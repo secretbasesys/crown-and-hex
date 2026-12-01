@@ -341,8 +341,15 @@
     /* 위기 */
     $('#crisisMiniName').textContent = st.crisis ? st.crisis.name : '-';
     $('#crisisName').textContent = st.crisis ? st.crisis.name : '-';
+    const pow = st.crisis ? C.crisisStrength(st) : 0;
+    const powEl = $('#crisisMiniPow');
+    if (powEl) {
+      powEl.textContent = pow > 0 ? '강도 ' + pow : '';
+      powEl.classList.toggle('hidden', pow <= 0);
+      powEl.title = pow > 0 ? '위기 강도 ' + pow + ' — 산적·역병·한파의 숫자가 그만큼 커집니다' : '';
+    }
     $('#crisisText').textContent = st.crisis ? st.crisis.text : '';
-    $('#crisisCounter').textContent = st.crisis ? ('대비: ' + st.crisis.counter + (eco.relief ? ' · 완화 -' + eco.relief : '')) : '';
+    $('#crisisCounter').textContent = st.crisis ? ('대비: ' + st.crisis.counter + (eco.relief ? ' · 완화 -' + eco.relief : '') + (pow > 0 ? ' · 강도 ' + pow : '')) : '';
 
     /* 유물 */
     const rl = $('#relicList'); rl.innerHTML = '';
@@ -793,8 +800,11 @@
     if (!last) {
       const nx = el('div');
       nx.style.cssText = 'background:rgba(90,40,32,.09);border:1px solid #a3705c;padding:10px;';
+      const nextPow = Math.max(0, (C.ASC[st.asc] || C.ASC[0]).crisis +
+        C.endlessCrisisExtra({ endless: st.endless, turn: st.turn + 1 }));
       nx.innerHTML = '<div style="font-size:10px;letter-spacing:.12em;color:#8c5c4c">다음 계절 · ' + nextSeason.name + '</div>' +
-        '<div style="font-size:13px;font-weight:900;margin-top:3px;color:#6b2f28">위기 «' + esc(nextSeason.crisis.name) + '»</div>' +
+        '<div style="font-size:13px;font-weight:900;margin-top:3px;color:#6b2f28">위기 «' + esc(nextSeason.crisis.name) + '»' +
+        (nextPow > 0 ? ' <span style="font-size:10px;color:#a3563f;border:1px solid #c08a74;padding:0 4px;vertical-align:middle">강도 ' + nextPow + '</span>' : '') + '</div>' +
         '<div style="font-size:11px;color:#5d4a2c;margin-top:3px;line-height:1.45">' + esc(nextSeason.crisis.text) + '</div>' +
         '<div style="font-size:10px;color:#3f6b2f;margin-top:4px">대비: ' + esc(nextSeason.crisis.counter) + '</div>';
       sheet.appendChild(nx);
@@ -1165,7 +1175,8 @@
     const wrap = el('div', 'hexSheet');
     wrap.appendChild(imgEl(R2.icon, 'big'));
     const box = el('div', 'info');
-    box.innerHTML = '<h2 style="font-size:16px">' + esc(R2.name) + (R2.tag ? ' <span class="ctag">' + esc(C.TAGS[R2.tag].name) + '</span>' : '') + '</h2>' +
+    box.innerHTML = '<h2 style="font-size:16px">' + esc(R2.name) + (R2.tag ? ' <span class="ctag">' + esc(C.TAGS[R2.tag].name) + '</span>' : '') +
+      (R2.endlessOnly ? ' <span class="ctag">무한</span>' : '') + '</h2>' +
       '<p style="font-size:11.5px;color:#5d4a2c;line-height:1.55;margin:6px 0 0">' + esc(R2.text) + '</p>' +
       '<p style="font-size:10px;color:#8a6f42;margin-top:6px">' + (R2.rarity === 'epic' ? '서사' : R2.rarity === 'rare' ? '희귀' : '일반') + ' 등급</p>';
     wrap.appendChild(box);
@@ -1400,6 +1411,11 @@
       if (def.kind === 'producer') rows.push(['산출', RES_NAME[def.res] + ' +' + def.base + (def.terrainBonus ? ' (지형 보너스 +1)' : '')]);
       if (def.kind === 'consumer') rows.push(['요구', RES_NAME[def.need] + ' 공급'], ['산출', SHORT_OUT[card.build] || '']);
       if (def.tags && def.tags.length) rows.push(['계열', def.tags.map(t => C.TAGS[t].name).join(' · ')]);
+      if (st) {
+        let can = 0;
+        Object.keys(st.board).forEach(k => { if (C.canPlace(st, card.build, st.board[k]).ok) can++; });
+        rows.push(['지금', can ? can + '칸에 지을 수 있음' : '지을 수 있는 땅 없음']);
+      }
     } else {
       sheet.appendChild(el('p', 'cdDesc', esc(card.text || '')));
       if (card.target) rows.push(['대상', card.target === 'consumer' ? '소비 건물' : card.target === 'ruins' ? '빈 폐허' : card.target === 'river' ? '강' : '건물']);
@@ -1436,7 +1452,7 @@
       const R2 = C.RELIC[id];
       const item = el('div', 'codexItem');
       item.appendChild(imgEl(R2.icon));
-      item.appendChild(el('div', 'ci', '<div class="cn">' + esc(R2.name) + '</div><div class="cd">' + esc(R2.text) + '</div>'));
+      item.appendChild(el('div', 'ci', '<div class="cn">' + esc(R2.name) + (R2.endlessOnly ? ' <span class="ctag">무한</span>' : '') + '</div><div class="cd">' + esc(R2.text) + '</div>'));
       list.appendChild(item);
     });
     sheet.appendChild(list);
@@ -1502,7 +1518,8 @@
           const item = el('div', 'codexItem' + (seen ? '' : ' locked'));
           item.appendChild(imgEl(seen ? R2.icon : 'k_relic'));
           item.appendChild(el('div', 'ci', '<div class="cn">' + (seen ? esc(R2.name) : '???') +
-            (seen && R2.tag ? ' <span class="ctag">' + esc(C.TAGS[R2.tag].name) + '</span>' : '') + '</div>' +
+            (seen && R2.tag ? ' <span class="ctag">' + esc(C.TAGS[R2.tag].name) + '</span>' : '') +
+            (seen && R2.endlessOnly ? ' <span class="ctag">무한</span>' : '') + '</div>' +
             '<div class="cd">' + (seen ? esc(R2.text) : '아직 만나지 못한 유물입니다.') + '</div>'));
           list.appendChild(item);
         });
@@ -1692,12 +1709,12 @@
       '<p><b>1.</b> 손패의 건물 카드를 탭하면 지을 수 있는 땅이 빛납니다. 땅을 탭해 <b>예상 산출</b>을 확인하고 한 번 더 탭하면 건설됩니다.</p>' +
       '<p><b>2.</b> 생산 건물(농장·벌목장·광산)은 식량·목재·철재를 냅니다. 소비 건물(마을·시장·대장간…)은 <b>한 칸 안에</b> 필요한 생산 건물이 있어야 산출됩니다.</p>' +
       '<p><b>3.</b> 연결된 생산 건물이 1곳이면 <b>자립</b>, 2곳이면 <b>번영</b>, 3곳이면 <b>황금기</b>로 산출이 커집니다.</p>' +
-      '<p><b>4.</b> 턴을 마치면 생산과 유지비(식량)를 정산하고 보상을 하나 고릅니다. 5턴마다 계절이 바뀌며 목표와 위기가 찾아옵니다.</p>' +
+      '<p><b>4.</b> 턴을 마치면 생산과 유지비(식량)를 정산하고 보상을 하나 고릅니다. 5턴마다 계절이 바뀌며 목표와 위기가 찾아옵니다. 위기에는 <b>강도</b>가 붙어, 높을수록 산적·역병·한파의 숫자가 커집니다.</p>' +
       '<p><b>5.</b> 계절 3턴째에는 <b>돌발 사건</b>이 열립니다. 선택에 따라 자원·카드·유물을 얻거나 이번 계절 위기를 덜어냅니다.</p>' +
       '<p><b>6.</b> 모든 건물에는 상업·농업·신앙·군사·마도 계열이 있습니다. 같은 계열 3채면 <b>시너지 1단계</b>, 6채면 2단계가 켜집니다.</p>' +
       '<p><b>7.</b> 사건에서 고른 선택은 다음 계절의 <b>연쇄 사건</b>으로 이어지고, 계절 위기가 거셀 때만 열리는 선택지도 있습니다.</p>' +
       '<p><b>8.</b> 20턴 동안 명성 목표를 넘기면 왕관을 얻습니다. 완주한 왕국은 최고 기록에 남아 같은 시드로 다시 도전할 수 있습니다.</p>' +
-      '<p><b>9.</b> 왕관 이후에는 <b>끝없는 개척</b>을 이어 갈 수 있습니다. 21턴부터는 그곳에서만 나오는 <b>높은 계절 목표</b>(황금기·방어·대제국 조공 등)와 <b>후반 사건</b>이 찾아오고, 20턴마다 목표가, 12턴마다 위기가 거세집니다. 메뉴의 «끝없는 개척 결산»으로 도달 턴을 기록에 남깁니다.</p>' +
+      '<p><b>9.</b> 왕관 이후에는 <b>끝없는 개척</b>을 이어 갈 수 있습니다. 21턴부터는 그곳에서만 나오는 <b>높은 계절 목표</b>(황금기·방어·대제국 조공 등)와 <b>후반 사건</b>, 전용 <b>유물 3종</b>이 찾아오고, 20턴마다 목표가, 12턴마다 위기가 거세집니다. 메뉴의 «끝없는 개척 결산»으로 도달 턴을 기록에 남깁니다.</p>' +
       '<p style="color:#8a6f42">왕성은 매 턴 금화 3과 명성 1을 냅니다. 식량이 모자라면 궁핍에 빠져 명성을 잃습니다.</p>' +
       '</div>';
     const btns = el('div', 'sheetBtns');
