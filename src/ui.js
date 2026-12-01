@@ -60,7 +60,7 @@
     granary: '식량 → 금화1·유지-1', trade: '목재 → 금화2·교역', watch: '철재 → 명성1·방어',
     observatory: '철재 → 명성3', aqueduct: '철재 → 금화2·관개', shipyard: '목재 → 금화4',
     library: '목재 → 명성2·선택+1', guild: '철재 → 금화2·명성1',
-    smelter: '철재 → 금화2·광산+1', cathedral: '식량 → 명성4·기도+1', harbor: '목재 → 금화5·무역+2'
+    smelter: '철재 → 금화2·광산+1', cathedral: '식량 → 명성4·예배당+1', harbor: '목재 → 금화5·조선+2'
   };
 
   let toastN = 0;
@@ -178,7 +178,7 @@
       const info = el('div');
       info.innerHTML = '<div class="lcName">' + esc(L.name) + '</div>' +
         '<div class="lcTitle">' + esc(L.short) + ' · 유물 «' + esc(C.RELIC[L.relic].name) + '»</div>' +
-        '<div class="lcPerk">' + esc(L.desc) + '</div>';
+        '<div class="lcPerk">' + esc(L.shortDesc || L.desc) + '</div>';
       card.appendChild(info);
       if (daily && id !== dailyLeader) card.style.display = 'none';
       card.addEventListener('click', () => {
@@ -826,6 +826,7 @@
     sheet.appendChild(head);
 
     sheet.appendChild(el('p', 'evText', esc(ev.text)));
+    if (ev.chain) sheet.appendChild(el('div', 'evChainNote', '앞선 선택(' + esc(ev.requiresText || '이전 사건') + ')이 부른 후속 사건입니다.'));
 
     const list = el('div', 'evChoices');
     const choices = C.eventChoices(st, ev);
@@ -998,7 +999,7 @@
     if (r.placement != null && r.placement >= 0) {
       const rec = el('div', 'recNote');
       rec.innerHTML = '<b>' + (st.mode === 'daily' ? '오늘의 왕국' : '일반 왕국') + ' 기록 ' + (r.placement + 1) + '위</b>' +
-        ' / ' + total + '건에 올랐습니다';
+        ' · 총 ' + total + '건' + (r.placement === 0 ? ' · 1위입니다' : '');
       const view = el('button', 'linkBtn', '기록 보기');
       view.addEventListener('click', () => { closeModal(); openRecords(st.mode === 'daily' ? 'daily' : 'general'); });
       rec.appendChild(view);
@@ -1310,7 +1311,8 @@
           item.appendChild(imgEl(ev.art, 'evThumb'));
           const ci = el('div', 'ci', '<div class="cn">' + esc(ev.name) + ' ' +
             marks.map(m => '<span class="ctag">' + esc(m) + '</span>').join(' ') + '</div>' +
-            '<div class="cd">' + esc(ev.text) + '</div>');
+            '<div class="cd">' + esc(ev.text) + '</div>' +
+            (ev.requiresText ? '<div class="cd trigger">조건: ' + esc(ev.requiresText) + '</div>' : ''));
           const ch = el('div', 'evChoicesMini');
           C.eventChoices({ crisis: null }, ev).forEach(c => ch.appendChild(el('div', 'evMini',
             '<b>' + esc(c.label) + '</b> ' + esc(c.desc))));

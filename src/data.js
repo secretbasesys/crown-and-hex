@@ -6,7 +6,7 @@ window.CAH = window.CAH || {};
 (function (C) {
   'use strict';
 
-  C.VERSION = '2.4.0';
+  C.VERSION = '2.5.0';
   C.RADIUS = 3;
 
   C.TERRAIN = {
@@ -156,7 +156,7 @@ window.CAH = window.CAH || {};
       name: '항구', sprite: 'b_harbor', kind: 'consumer', need: 'wood',
       out: { gold: 5 }, needsRiver: true, unique: true, portBoost: { gold: 2 },
       desc: '강가에만 서는 항구. 목재 공급로에 붙으면 금화 5. 조선소·교역소의 금화가 +2.',
-      cost: { gold: 14, wood: 5 }
+      cost: { gold: 12, wood: 5 }
     }
   };
 
@@ -204,7 +204,7 @@ window.CAH = window.CAH || {};
   B('c_library', 'library', 'rare');
   B('c_guild', 'guild', 'rare');
   B('c_smelter', 'smelter', 'rare');
-  B('c_cathedral', 'cathedral', 'epic');
+  B('c_cathedral', 'cathedral', 'rare');
   B('c_harbor', 'harbor', 'rare');
 
   const D = (id, name, text, rarity, target) => {
@@ -309,7 +309,7 @@ window.CAH = window.CAH || {};
         { label: '정착금 지급', desc: '금화 -12 → 명성 +10', cost: { gold: 12 }, fx: { prestige: 10 } },
         { label: '국경 폐쇄', desc: '금화 +8, 명성 -3', fx: { res: { gold: 8 }, prestige: -3 } }
       ] },
-    { id: 'ev_seeds', season: 0, art: 'e_scribe', name: '씨앗 장수',
+    { id: 'ev_seeds', season: 0, art: 'e_seeds', name: '씨앗 장수',
       text: '봄비를 맞고 온 씨앗 장수가 새 품종을 권합니다. 흉작을 견디는 품종이라고 합니다.',
       choices: [
         { label: '씨앗 구입', desc: '금화 -8 → 식량 +10, 농장 카드 1장', cost: { gold: 8 }, fx: { res: { grain: 10 }, card: ['c_farm'] } },
@@ -338,7 +338,7 @@ window.CAH = window.CAH || {};
         { label: '성대한 잔치', desc: '금화 -12, 식량 -4 → 명성 +15', cost: { gold: 12, grain: 4 }, fx: { prestige: 15 } },
         { label: '검소한 모임', desc: '금화 +4, 명성 +5', fx: { res: { gold: 4 }, prestige: 5 } }
       ] },
-    { id: 'ev_well', season: 1, art: 'e_famine', name: '우물 파기',
+    { id: 'ev_well', season: 1, art: 'e_well', name: '우물 파기',
       text: '해가 내리쬐는 들판에서 우물을 파자는 청이 올라왔습니다. 물길만 있으면 여름을 견딥니다.',
       choices: [
         { label: '우물 공사', desc: '금화 -10, 목재 -4 → 식량 +10, 위기 -1', cost: { gold: 10, wood: 4 }, fx: { res: { grain: 10 }, crisisRelief: 1 } },
@@ -353,7 +353,7 @@ window.CAH = window.CAH || {};
         { label: '필사 의뢰', desc: '금화 -6 → 재무 감사 카드', cost: { gold: 6 }, fx: { card: ['d_audit'] } },
         { label: '돌려보낸다', desc: '금화 +2, 명성 +1', fx: { res: { gold: 2 }, prestige: 1 } }
       ] },
-    { id: 'ev_harvest', season: 2, art: 'e_festival', name: '추수 축제',
+    { id: 'ev_harvest', season: 2, art: 'e_harvest', name: '추수 축제',
       text: '첫 수확이 곳간에 쌓였습니다. 마을마다 풍년을 자축할 준비가 한창입니다.',
       choices: [
         { label: '큰 잔치', desc: '금화 -10 → 명성 +12, 식량 +6', cost: { gold: 10 }, fx: { prestige: 12, res: { grain: 6 } } },
@@ -367,7 +367,7 @@ window.CAH = window.CAH || {};
         { label: '예배당 기도', desc: '명성 +5', fx: { prestige: 5 } },
         { label: '약초를 태우다', desc: '목재 -5 → 이번 계절 위기 -1, 명성 +3', whenCrisis: 'plague', cost: { wood: 5 }, fx: { crisisRelief: 1, prestige: 3 } }
       ] },
-    { id: 'ev_pilgrim', season: 2, art: 'e_migrants', name: '순례자의 무리',
+    { id: 'ev_pilgrim', season: 2, art: 'e_pilgrim', name: '순례자의 무리',
       text: '지팡이를 짚은 순례자들이 성지로 가는 길에 왕국에 머물렀습니다. 하룻밤 쉴 곳을 청합니다.',
       choices: [
         { label: '성전 후원', desc: '금화 -12 → 명성 +11', cost: { gold: 12 }, fx: { prestige: 11 } },
@@ -390,7 +390,7 @@ window.CAH = window.CAH || {};
         { label: '울타리 보강', desc: '목재 -7 → 방어 +2', cost: { wood: 7 }, fx: { defense: 2 } },
         { label: '모른 척한다', desc: '식량 -5', fx: { res: { grain: -5 } } }
       ] },
-    { id: 'ev_frost', season: 3, art: 'e_wolf', name: '땔감 비축',
+    { id: 'ev_frost', season: 3, art: 'e_frost', name: '땔감 비축',
       text: '한파가 곧 닥친다고 합니다. 땔감을 사 둘지, 숲에 직접 들어갈지 정해야 합니다.',
       choices: [
         { label: '땔감 구입', desc: '금화 -10 → 이번 계절 위기 -2', cost: { gold: 10 }, fx: { crisisRelief: 2 } },
@@ -398,14 +398,14 @@ window.CAH = window.CAH || {};
         { label: '버티기', desc: '식량 +3, 명성 -1', fx: { res: { grain: 3 }, prestige: -1 } }
       ] },
     /* 계절 공통 */
-    { id: 'ev_oldking', season: -1, art: 'e_ruins', name: '옛 왕의 유언',
+    { id: 'ev_oldking', season: -1, art: 'e_oldking', name: '옛 왕의 유언',
       text: '늙은 병사가 옛 왕의 유언이 적힌 돌판을 가져왔습니다. 무엇을 새겨야 할지 묻습니다.',
       choices: [
         { label: '수비를 새기다', desc: '방어 +2', fx: { defense: 2 } },
         { label: '번영을 새기다', desc: '금화 +10, 명성 +2', fx: { res: { gold: 10 }, prestige: 2 } },
         { label: '신앙을 새기다', desc: '명성 +7', fx: { prestige: 7 } }
       ] },
-    { id: 'ev_auction', season: -1, art: 'e_caravan', name: '유물 경매',
+    { id: 'ev_auction', season: -1, art: 'e_auction', name: '유물 경매',
       text: '떠돌이 경매인이 왕관 조각을 내놓았습니다. 값은 만만치 않지만 진품임이 분명합니다.',
       choices: [
         { label: '유물 낙찰', desc: '금화 -20 → 유물 1개, 명성 +4', cost: { gold: 20 }, fx: { relic: 'random', prestige: 4 } },
@@ -417,28 +417,28 @@ window.CAH = window.CAH || {};
   /* 계열 시너지 (v1.8) */
   /* 앞선 사건의 선택·계절 위기에 따라 이어지는 사건 (v2.4) */
   C.EVENT = C.EVENT.concat([
-    { id: 'ev_bandit_again', season: 1, art: 'e_bandit_again', name: '협약을 어긴 두목', chain: true, requires: ['bandit_paid'],
+    { id: 'ev_bandit_again', season: 1, art: 'e_bandit_again', name: '협약을 어긴 두목', chain: true, requires: ['bandit_paid'], requiresText: '산적에게 통행세를 지불',
       text: '통행세를 받아 간 산적 두목이 약속을 어겼습니다. 부하들이 밤사이 마차를 털어 금화를 가져갔습니다.',
       choices: [
         { label: '추격대 파견', desc: '금화 -8, 철재 -2 → 명성 +9, 위기 -2', cost: { gold: 8, iron: 2 }, fx: { prestige: 9, crisisRelief: 2 }, flag: 'bandit_fought' },
         { label: '두 배로 지불', desc: '금화 -18 → 이번 계절 위기 -3', cost: { gold: 18 }, fx: { crisisRelief: 3 } },
         { label: '길을 버린다', desc: '금화 -4, 명성 -4', cost: { gold: 4 }, fx: { res: { gold: -4 }, prestige: -4 } }
       ] },
-    { id: 'ev_bandit_bounty', season: 1, art: 'e_bandit_bounty', name: '비어 버린 소굴', chain: true, requires: ['bandit_fought'],
+    { id: 'ev_bandit_bounty', season: 1, art: 'e_bandit_bounty', name: '비어 버린 소굴', chain: true, requires: ['bandit_fought'], requiresText: '산적 토벌대 파견',
       text: '토벌대가 산적 소굴을 비웠습니다. 굴 안에는 빼앗긴 짐과 오래된 보물이 쌓여 있습니다.',
       choices: [
         { label: '노획물 회수', desc: '금화 +16, 철재 +4, 명성 +4', fx: { res: { gold: 16, iron: 4 }, prestige: 4 } },
         { label: '마을에 돌려주다', desc: '명성 +13, 마을 카드 1장', fx: { prestige: 13, card: ['c_village'] } },
         { label: '보물 상자 개봉', desc: '금화 -6 → 유물 1개', cost: { gold: 6 }, fx: { relic: 'random' } }
       ] },
-    { id: 'ev_caravan_second', season: 0, art: 'e_caravan_second', name: '다시 온 상단', chain: true, requires: ['caravan_deal'],
+    { id: 'ev_caravan_second', season: 0, art: 'e_caravan_second', name: '다시 온 상단', chain: true, requires: ['caravan_deal'], requiresText: '상단과 교역 협약',
       text: '지난 계절 교역 협약을 맺은 상단이 더 큰 마차를 끌고 돌아왔습니다. 상설 거래를 제안합니다.',
       choices: [
         { label: '상설 교역소 개설', desc: '금화 -12 → 매 턴 금화 +2 (이번 판 내내)', cost: { gold: 12 }, fx: { goldPerTurn: 2 } },
         { label: '물품 독점 계약', desc: '금화 -20 → 유물 1개, 명성 +3', cost: { gold: 20 }, fx: { relic: 'random', prestige: 3 } },
         { label: '한 번만 거래', desc: '금화 +10, 목재 +5', fx: { res: { gold: 10, wood: 5 } } }
       ] },
-    { id: 'ev_hungry_return', seasons: [2, 3], art: 'e_hungry_return', name: '다시 찾아온 사람들', chain: true, requires: ['hungry_refused'],
+    { id: 'ev_hungry_return', seasons: [2, 3], art: 'e_hungry_return', name: '다시 찾아온 사람들', chain: true, requires: ['hungry_refused'], requiresText: '굶주린 마을을 외면',
       text: '지난번 문을 닫았던 굶주린 이들이 다시 찾아왔습니다. 이번에는 아이들이 앞장서 서 있습니다.',
       choices: [
         { label: '곳간을 열다', desc: '식량 -8 → 명성 +14', cost: { grain: 8 }, fx: { prestige: 14 } },
@@ -475,6 +475,7 @@ window.CAH = window.CAH || {};
       name: '개척왕 아르덴', short: '개척왕', portrait: 'l_pioneer', relic: 'r_banner',
       start: { gold: 30, wood: 8, iron: 4, grain: 6 },
       perks: { farmCost: 1, buildCost: { windmill: { gold: -1 } } },
+      shortDesc: '농장 -1금화 · 유물 «개척의 깃발»',
       desc: '새 땅을 밟는 젊은 왕. 농장 값이 1 싸고 목재를 넉넉히 들고 시작합니다.',
       deck: ['c_farm', 'd_reclaim']
     },
@@ -482,6 +483,7 @@ window.CAH = window.CAH || {};
       name: '상인길드장 미라', short: '길드장', portrait: 'l_merchant', relic: 'r_seal',
       start: { gold: 46, wood: 10, iron: 4, grain: 6 },
       perks: { buildMult: { market: 1.7, village: 1.7 }, gold: 6, buildCost: { market: { gold: -2 }, village: { gold: -1 }, trade: { wood: -1 } } },
+      shortDesc: '마을·시장 1.7배 · 금화 +6/턴',
       desc: '금화 46과 매 턴 금화 +6. 마을·시장 산출이 70% 늘어납니다. 교역로가 처음부터 열려 있습니다.',
       deck: ['c_market', 'd_route']
     },
@@ -489,11 +491,13 @@ window.CAH = window.CAH || {};
       name: '대장장이 그로운', short: '대장장이', portrait: 'l_smith', relic: 'r_anvil',
       start: { gold: 28, wood: 9, iron: 10, grain: 6 },
       perks: { producerFlatBuild: { mine: 2 }, buildMult: { forge: 1.6 }, iron: 3, buildCost: { forge: { gold: -2, iron: -1 }, mine: { gold: -1 }, watch: { iron: -1 } } },
+      shortDesc: '광산 +2 · 대장간 1.6배 · 철재 +3/턴',
       desc: '철재 10과 매 턴 철재 +3. 광산 +2, 대장간 산출 60%.',
       deck: ['c_forge', 'd_artisan']
     },
     mage: {
       name: '왕실마도사 셀린', short: '마도사', portrait: 'l_mage', relic: 'r_crystal',
+      shortDesc: '마탑 1.9배 · 천문대 1.45배',
       start: { gold: 34, wood: 9, iron: 7, grain: 6 },
       perks: { buildMult: { mage: 1.9, observatory: 1.45 }, buildCost: { mage: { gold: -3 }, observatory: { gold: -3 }, chapel: { gold: -1 } } },
       desc: '마탑 산출이 1.9배, 천문대 1.45배. 별의 수정으로 계절마다 자원을 보충합니다.',
@@ -506,6 +510,7 @@ window.CAH = window.CAH || {};
         buildMult: { shipyard: 2, trade: 1.4 }, gold: 3, riverFarm: 1,
         buildCost: { shipyard: { gold: -4 }, aqueduct: { gold: -2 }, market: { wood: -1 } }
       },
+      shortDesc: '조선소 2배 · 강가 농장 +1',
       desc: '조선소 산출 두 배, 강가 농장 +1. 목재 14를 들고 시작합니다.',
       deck: ['c_shipyard', 'd_harbor']
     },
@@ -516,6 +521,7 @@ window.CAH = window.CAH || {};
         defense: 3, iron: 2, gold: 2, producerFlatBuild: { quarry: 1 }, buildMult: { keep: 1.8, watch: 1.8 }, defensePrestige: 3,
         buildCost: { keep: { gold: -4 }, watch: { iron: -2 }, forge: { gold: -1 } }
       },
+      shortDesc: '성채·망루 1.8배 · 방어 3마다 명성 +1',
       desc: '시작 방어 +3, 성채·망루 산출 1.8배, 채석장 +1. 방어 3마다 명성 +1. 금화 +2·철재 +2/턴.',
       deck: ['c_watch', 'd_militia']
     },
@@ -526,6 +532,7 @@ window.CAH = window.CAH || {};
         grain: 2, producerMult: { farm: 1.5, windmill: 1.4 }, buildMult: { chapel: 1.5, granary: 1.5 },
         buildCost: { farm: { gold: -1 }, chapel: { gold: -2 }, granary: { gold: -1 } }
       },
+      shortDesc: '농장 1.5배 · 식량 +2/턴',
       desc: '농장 산출 1.5배·풍차 1.4배, 매 턴 식량 +2. 예배당·곳간 1.5배.',
       deck: ['c_farm', 'd_harvest']
     },
@@ -536,6 +543,7 @@ window.CAH = window.CAH || {};
         iron: 2, gold: 2, producerFlatBuild: { mine: 1 }, buildMult: { smelter: 2.2, mage: 1.4 },
         buildCost: { smelter: { gold: -3 }, mage: { gold: -2 }, quarry: { gold: -1 } }
       },
+      shortDesc: '제련소 2.2배 · 광산 +1 · 철재 +2/턴',
       desc: '제련소 산출 2.2배, 광산 +1, 철재 +2/턴. 철재 12와 마도서를 들고 시작합니다.',
       deck: ['c_smelter', 'd_prospect']
     }
