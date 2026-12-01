@@ -137,8 +137,13 @@
     const m = C.meta;
     $('#metaLine').textContent = '왕국 ' + (m.games || 0) + '회 · 왕관 ' + (m.wins || 0) + '회 · 최고 명성 ' + fmt(m.bestPrestige || 0);
     $('#verLine').textContent = 'v' + C.VERSION + ' · 오늘의 왕국 ' + C.todayKey().slice(5).replace('-', '.');
-    const db = (m.dailyBest || {})[C.todayKey()];
+    const db = Math.max((m.dailyBest || {})[C.todayKey()] || 0, dailyTop(C.todayKey()));
     $('#btn-daily').textContent = db ? '오늘의 왕국 · 최고 ' + db : '오늘의 왕국';
+  }
+
+  function dailyTop(key) {
+    const list = C.recordsFor('daily', key);
+    return list.length ? list[0].p : 0;
   }
 
   function showScreen(name) {
@@ -192,9 +197,12 @@
 
     if (daily) {
       const note = el('div', 'dailyNote');
-      const best = (C.meta.dailyBest || {})[C.todayKey()];
+      const top = C.recordsFor('daily').slice(0, 3);
+      const bestLine = top.length
+        ? '오늘 기록 ' + top.map((e, i) => (i + 1) + '위 ' + C.LEADER[e.leader].short + ' ' + e.p).join(' · ')
+        : ((C.meta.dailyBest || {})[C.todayKey()] ? '오늘 최고 명성 <b>' + (C.meta.dailyBest || {})[C.todayKey()] + '</b>' : '아직 기록이 없습니다.');
       note.innerHTML = '오늘의 지도자 · <b>' + esc(C.LEADER[dailyLeader].name) + '</b><br>' +
-        '난이도는 승천 0으로 고정됩니다. ' + (best ? '오늘 최고 명성 <b>' + best + '</b>' : '아직 기록이 없습니다.') +
+        '난이도는 승천 0으로 고정됩니다. ' + bestLine +
         '<br>시드 ' + esc(C.todayKey().replace(/-/g, ''));
       sheet.appendChild(note);
     } else {
@@ -1276,7 +1284,8 @@
           if (d.cost.iron) cost.push('철재 ' + d.cost.iron);
           const item = el('div', 'codexItem');
           item.appendChild(imgEl(d.sprite));
-          item.appendChild(el('div', 'ci', '<div class="cn">' + esc(d.name) + '</div>' +
+          item.appendChild(el('div', 'ci', '<div class="cn">' + esc(d.name) +
+            (d.unique ? ' <span class="ctag">고유</span>' : '') + '</div>' +
             '<div class="cd">' + esc(d.desc) + '<br>' +
             esc(d.terrain ? d.terrain.map(x => C.TERRAIN[x].name).join('·') : '모든 지형') +
             (cost.length ? ' · ' + cost.join(' · ') : '') +
