@@ -6,7 +6,7 @@ window.CAH = window.CAH || {};
 (function (C) {
   'use strict';
 
-  C.VERSION = '3.2.0';
+  C.VERSION = '3.3.0';
   C.RADIUS = 3;
 
   C.TERRAIN = {

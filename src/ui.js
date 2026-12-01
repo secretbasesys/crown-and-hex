@@ -1264,6 +1264,7 @@
         sh.appendChild(btns);
       });
     }
+    if (st && st.endless) mk('끝없는 개척 안내', () => { closeModal(); openCodex('endless'); });
     mk('유물 보기', () => { closeModal(); openRelicList(); });
     mk('도감', () => { closeModal(); openCodex(); });
     mk('업적', () => { closeModal(); openAch(); });
@@ -1467,9 +1468,10 @@
     const root = openModal();
     const sheet = $('.sheet', root);
     const paint = () => {
-      sheet.innerHTML = '<h2>왕국 도감</h2><p class="sub">건물과 칙령, 유물, 지도자, 지형, 돌발 사건, 계열 시너지를 살펴봅니다.</p>';
+      const st = C.st;
+      sheet.innerHTML = '<h2>왕국 도감</h2><p class="sub">건물과 칙령, 유물, 지도자, 지형, 돌발 사건, 계열 시너지, 끝없는 개척을 살펴봅니다.</p>';
       const tabs = el('div', 'tabRow');
-      const defs = [['build', '건물'], ['decree', '칙령'], ['relic', '유물'], ['leader', '지도자'], ['terrain', '지형'], ['event', '사건'], ['syn', '시너지']];
+      const defs = [['build', '건물'], ['decree', '칙령'], ['relic', '유물'], ['leader', '지도자'], ['terrain', '지형'], ['event', '사건'], ['syn', '시너지'], ['endless', '개척']];
       defs.forEach(d => {
         const b = el('button', 'tab' + (tab === d[0] ? ' on' : ''), d[1]);
         b.addEventListener('click', () => { tab = d[0]; paint(); A.sfx('click'); });
@@ -1560,6 +1562,43 @@
             '<div class="cd">' + esc(sy.text) + '<br><b>' + esc(names.join(' · ')) + '</b></div>'));
           list.appendChild(item);
         });
+      } else if (tab === 'endless') {
+        const note = el('div', 'dailyNote');
+        note.innerHTML = st && st.endless
+          ? '지금 <b>무한 ' + C.endlessDepth(st) + '턴</b>(' + st.turn + '턴째) · 위기 강도 <b>' + C.crisisStrength(st) + '</b>'
+          : '20턴 왕관을 얻으면 «끝없는 개척»으로 이어 갈 수 있습니다. 21턴부터 아래 목표·사건·유물이 나옵니다.';
+        list.appendChild(note);
+
+        list.appendChild(el('div', 'deckHead', '끝없는 개척 목표 <b>6</b> · 20턴마다 무거워집니다'));
+        C.ENDLESS_GOAL_POOL.forEach(g => {
+          const target = st ? C.endlessGoalTarget(st, g) : (g.base || 1);
+          const item = el('div', 'codexItem');
+          item.appendChild(el('div', 'ci', '<div class="cn">' + esc(g.text.replace('%n', target)) + '</div>' +
+            '<div class="cd">' + (g.dyn ? '지금 수입·보드에 맞춰 목표가 정해집니다.' : '턴이 깊어질수록 한 단계씩 올라갑니다.') + '</div>'));
+          list.appendChild(item);
+        });
+
+        list.appendChild(el('div', 'deckHead', '끝없는 개척 사건 <b>5</b> · 정해진 턴부터 등장'));
+        C.EVENT.filter(e => e.endlessMin).forEach(ev => {
+          const item = el('div', 'codexItem evCodex');
+          item.appendChild(imgEl(ev.art, 'evThumb'));
+          item.appendChild(el('div', 'ci', '<div class="cn">' + esc(ev.name) + ' <span class="ctag">무한 ' + ev.endlessMin + '턴+</span></div>' +
+            '<div class="cd">' + esc(ev.text) + '</div>'));
+          list.appendChild(item);
+        });
+
+        list.appendChild(el('div', 'deckHead', '끝없는 개척 유물 <b>3</b> · 무한 드래프트·사건에서만'));
+        Object.keys(C.RELIC).filter(r => C.RELIC[r].endlessOnly).forEach(id => {
+          const R2 = C.RELIC[id];
+          const item = el('div', 'codexItem');
+          item.appendChild(imgEl(R2.icon));
+          item.appendChild(el('div', 'ci', '<div class="cn">' + esc(R2.name) + ' <span class="ctag">무한</span></div>' +
+            '<div class="cd">' + esc(R2.text) + '</div>'));
+          list.appendChild(item);
+        });
+
+        list.appendChild(el('div', 'deckHead', '위기 곡선'));
+        list.appendChild(el('div', 'cd guide', '계절 위기 강도는 무한 12턴마다 +1, 61턴 이후에는 10턴마다 +1 더 오릅니다. 61턴 이후에는 산적 피해가 방어로 완전히 지워지지 않고 최소 25%가 남습니다.'));
       } else {
         Object.keys(C.TERRAIN).forEach(t => {
           const d = C.TERRAIN[t];
