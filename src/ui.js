@@ -885,7 +885,7 @@
         const R2 = C.RELIC[opt.id];
         node = el('button', 'draftOpt relic');
         node.appendChild(imgEl(R2.icon));
-        node.appendChild(el('div', 'dKind', '왕실 유물'));
+        node.appendChild(el('div', 'dKind', '왕실 유물' + (R2.tag ? ' · ' + C.TAGS[R2.tag].name : '')));
         node.appendChild(el('div', 'dName', esc(R2.name)));
         node.appendChild(el('div', 'dText', esc(R2.text)));
       } else {
@@ -1121,7 +1121,7 @@
     const wrap = el('div', 'hexSheet');
     wrap.appendChild(imgEl(R2.icon, 'big'));
     const box = el('div', 'info');
-    box.innerHTML = '<h2 style="font-size:16px">' + esc(R2.name) + '</h2>' +
+    box.innerHTML = '<h2 style="font-size:16px">' + esc(R2.name) + (R2.tag ? ' <span class="ctag">' + esc(C.TAGS[R2.tag].name) + '</span>' : '') + '</h2>' +
       '<p style="font-size:11.5px;color:#5d4a2c;line-height:1.55;margin:6px 0 0">' + esc(R2.text) + '</p>' +
       '<p style="font-size:10px;color:#8a6f42;margin-top:6px">' + (R2.rarity === 'epic' ? '서사' : R2.rarity === 'rare' ? '희귀' : '일반') + ' 등급</p>';
     wrap.appendChild(box);
@@ -1274,7 +1274,8 @@
           const seen = C.meta.relicsSeen.indexOf(id) >= 0;
           const item = el('div', 'codexItem' + (seen ? '' : ' locked'));
           item.appendChild(imgEl(seen ? R2.icon : 'k_relic'));
-          item.appendChild(el('div', 'ci', '<div class="cn">' + (seen ? esc(R2.name) : '???') + '</div>' +
+          item.appendChild(el('div', 'ci', '<div class="cn">' + (seen ? esc(R2.name) : '???') +
+            (seen && R2.tag ? ' <span class="ctag">' + esc(C.TAGS[R2.tag].name) + '</span>' : '') + '</div>' +
             '<div class="cd">' + (seen ? esc(R2.text) : '아직 만나지 못한 유물입니다.') + '</div>'));
           list.appendChild(item);
         });
