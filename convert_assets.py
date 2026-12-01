@@ -132,7 +132,8 @@ SCENES = ["bg_title", "bg_ending"]
 DECREES = ["k_supply","k_route","k_patent","k_reclaim","k_festival","k_fate","k_relic","k_junk","k_demolish"]
 RELICS = ["r_crown", "r_banner", "r_seal", "r_anvil", "r_crystal", "r_scales", "r_moss", "r_compass",
           "r_hourglass", "r_ring", "r_quill", "r_lantern", "r_key", "r_feather", "r_orb", "r_hammer",
-          "r_bell", "r_map", "r_coin", "r_acorn"]
+          "r_bell", "r_map", "r_coin", "r_acorn",
+          "r_ledger", "r_sickle", "r_censer", "r_shield", "r_grimoire", "r_well", "r_cart", "r_seedbank"]
 
 names = sys.argv[1:] or (BUILDINGS + LEADERS + ICONS + TILES + SCENES + RELICS + DECREES + EVENTS)
 for n in names:

@@ -154,6 +154,7 @@
     const bc = leader.perks.buildCost && leader.perks.buildCost[type];
     if (bc) Object.keys(bc).forEach(k => { cost[k] = Math.max(0, (cost[k] || 0) + bc[k]); });
     if (hex && hex.t === 'forest' && st.relics.indexOf('r_moss') >= 0) cost.wood = Math.max(0, (cost.wood || 0) - 1);
+    if (st.relics.indexOf('r_cart') >= 0) cost.wood = Math.max(0, (cost.wood || 0) - 2);
     let half = false;
     if (hex && hex.t === 'ruins' && st.relics.indexOf('r_key') >= 0) half = true;
     if (st.relics.indexOf('r_banner') >= 0 && !st.seasonFirstUsed) half = true;
@@ -173,6 +174,21 @@
       const nb = st.board[C.HEX.key(n.q, n.r)];
       return nb && nb.t === 'river';
     });
+  };
+
+  /* 계열 태그 건물 수 (유물의 태그 보너스 포함) */
+  C.tagCount = function (st, tag) {
+    let n = 0;
+    Object.keys(st.board).forEach(k => {
+      const b = st.board[k].b;
+      if (!b || b.t === 'capital') return;
+      if ((C.BUILD[b.t].tags || []).indexOf(tag) >= 0) n++;
+    });
+    st.relics.forEach(id => {
+      const fx = (C.RELIC[id] && C.RELIC[id].fx) || {};
+      if (fx.tagBonus && fx.tagBonus[tag]) n += fx.tagBonus[tag];
+    });
+    return n;
   };
 
   C.canPlace = function (st, type, hex) {
@@ -214,6 +230,8 @@
     let buildings = 0, granaries = 0, chapels = 0, tradePost = false, defense = 0, forests = 0;
     let guildCount = 0, shops = 0;
     const aqueducts = [];
+    const tagCount = {};
+    Object.keys(C.TAGS).forEach(t => { tagCount[t] = 0; });
 
     keys.forEach(k => {
       const hx = st.board[k];
@@ -229,9 +247,23 @@
       if (t === 'village' || t === 'market') shops++;
       if (hx.t === 'forest') forests++;
       defense += (C.BUILD[t].defense || 0);
+      (C.BUILD[t].tags || []).forEach(tg => { if (tagCount[tg] != null) tagCount[tg]++; });
     });
     defense += (st.bonus && st.bonus.defense) || 0;
     if (hasR('r_hammer')) defense += 2;
+
+    /* 계열 시너지 */
+    st.relics.forEach(id => {
+      const fx = (C.RELIC[id] && C.RELIC[id].fx) || {};
+      if (!fx.tagBonus) return;
+      Object.keys(fx.tagBonus).forEach(tg => { if (tagCount[tg] != null) tagCount[tg] += fx.tagBonus[tg]; });
+    });
+    const synTier = {};
+    C.SYNERGY.forEach(sy => {
+      const n = tagCount[sy.id] || 0;
+      synTier[sy.id] = n >= sy.at[1] ? 2 : n >= sy.at[0] ? 1 : 0;
+    });
+    const SYNERGY_GOLD = [0, 2, 5], SYNERGY_GRAIN = [0, 2, 4], SYNERGY_PRESTIGE = [0, 1, 3], SYNERGY_DEF = [0, 2, 4];
 
     const link2 = hasR('r_seal') || tradePost;
     const cs = (C.ASC[st.asc] || C.ASC[0]).crisis;
@@ -294,6 +326,22 @@
     const flat = hasR('r_lantern') ? 2 : 0;
     inc.gold += flat + (leader.perks.gold || 0) + ((st.bonus && st.bonus.gold) || 0);
     if (guildCount) inc.gold += guildCount * shops;
+    /* 시너지·유물 가산 */
+    inc.gold += SYNERGY_GOLD[synTier.commerce];
+    inc.grain += SYNERGY_GRAIN[synTier.agri];
+    prestige += SYNERGY_PRESTIGE[synTier.faith];
+    defense += SYNERGY_DEF[synTier.military];
+    st.relics.forEach(id => {
+      const fx = (C.RELIC[id] && C.RELIC[id].fx) || {};
+      if (!fx.perTag) return;
+      const p = fx.perTag;
+      const n = Math.min(p.max, Math.floor((tagCount[p.tag] || 0) / p.per));
+      if (!n) return;
+      if (p.res === 'gold') inc.gold += n;
+      else if (p.res === 'grain') inc.grain += n;
+      else if (p.res === 'prestige') prestige += n;
+      else if (p.res === 'defense') defense += n;
+    });
     if (hasR('r_crown')) prestige += 1;
 
     consumers.forEach(c => {
@@ -315,12 +363,14 @@
 
     let upkeep = Math.max(0, Math.ceil(buildings / 2) - granaries) + (hasR('r_lantern') ? 0 : 0);
     if (crisis && crisis.id === 'frost') upkeep += Math.max(0, 2 + cs - granaries - relief);
+    if (hasR('r_well')) upkeep = Math.max(0, upkeep - 2);
     upkeep = Math.max(0, upkeep);
 
     const eco = {
       inc: inc, prestige: prestige, upkeep: upkeep, defense: defense,
       links: links, producers: producers, consumers: consumers,
       buildings: buildings, link2: link2, relief: relief,
+      syn: tagCount, synTier: synTier,
       banditLoss: (crisis && crisis.id === 'bandit') ? Math.max(0, 3 + cs * 2 - relief * 2 - defense * 2) : 0,
       plague: plague
     };

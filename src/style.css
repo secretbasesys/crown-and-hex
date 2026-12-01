@@ -329,6 +329,21 @@ html, body {
 .endBtn { flex: 1; min-height: 46px; font-size: 15px; }
 #btn-cancel { flex: 0 0 auto; }
 
+/* ---------------- 계열 시너지 ---------------- */
+.synRow { display: flex; gap: 5px; padding: 0 10px 5px; overflow-x: auto; scrollbar-width: none; }
+.synRow::-webkit-scrollbar { display: none; }
+.synChip {
+  display: inline-flex; align-items: center; gap: 4px; flex: 0 0 auto;
+  background: rgba(30,44,32,.92); border: 1px solid #4d6b48; color: #dfe9cc;
+  font: inherit; font-size: 10px; font-weight: 800; padding: 3px 7px 3px 4px; cursor: pointer;
+  clip-path: polygon(3px 0, 100% 0, 100% calc(100% - 3px), calc(100% - 3px) 100%, 0 100%, 0 3px);
+}
+.synChip img { width: 14px; height: 14px; image-rendering: pixelated; }
+.synChip.t2 { border-color: #d9b865; color: #ffe9a8; box-shadow: inset 0 0 8px rgba(217,184,101,.25); }
+.tag.syn { background: #3b4a5a; color: #d6e8f5; }
+.codexItem .cdTag { color: #7a6440; font-weight: 700; }
+.codexItem.on { background: rgba(120,160,80,.16); border-color: #7a9a52; }
+
 /* ---------------- 돌발 사건 ---------------- */
 .evHead { display: flex; gap: 11px; align-items: center; margin-bottom: 10px; }
 .evHead .evArt {

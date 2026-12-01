@@ -6,7 +6,7 @@ window.CAH = window.CAH || {};
 (function (C) {
   'use strict';
 
-  C.VERSION = '1.7.0';
+  C.VERSION = '1.8.0';
   C.RADIUS = 3;
 
   C.TERRAIN = {
@@ -250,7 +250,16 @@ window.CAH = window.CAH || {};
     r_bell:      { name: '은빛 종', icon: 'r_bell', rarity: 'rare', text: '계절 목표를 달성하면 보상이 커집니다. (금화 +8)', fx: { goalBonusGold: 8 } },
     r_map:       { name: '고지도', icon: 'r_map', rarity: 'rare', text: '계절이 바뀔 때마다 폐허 하나가 초원이 됩니다.', fx: { seasonReclaim: true } },
     r_coin:      { name: '고대 주화', icon: 'r_coin', rarity: 'common', text: '즉시 금화 +25.', fx: { onGet: { gold: 25 } } },
-    r_acorn:     { name: '도토리', icon: 'r_acorn', rarity: 'common', text: '숲 두 곳마다 목재 +1.', fx: { perTerrain: { forest: { wood: 0.5 } } } }
+    r_acorn:     { name: '도토리', icon: 'r_acorn', rarity: 'common', text: '숲 두 곳마다 목재 +1.', fx: { perTerrain: { forest: { wood: 0.5 } } } },
+    /* v1.8 — 계열 시너지 유물 */
+    r_ledger:    { name: '상단 장부', icon: 'r_ledger', rarity: 'rare', tag: 'commerce', text: '상업 건물 2곳마다 금화 +1 (최대 +4).', fx: { perTag: { tag: 'commerce', per: 2, res: 'gold', max: 4 } } },
+    r_sickle:    { name: '낫', icon: 'r_sickle', rarity: 'rare', tag: 'agri', text: '농업 건물 2곳마다 식량 +1 (최대 +4).', fx: { perTag: { tag: 'agri', per: 2, res: 'grain', max: 4 } } },
+    r_censer:    { name: '향로', icon: 'r_censer', rarity: 'common', tag: 'faith', text: '신앙 건물 3곳마다 명성 +1 (최대 +3).', fx: { perTag: { tag: 'faith', per: 3, res: 'prestige', max: 3 } } },
+    r_shield:    { name: '둥근 방패', icon: 'r_shield', rarity: 'common', tag: 'military', text: '군사 건물 2곳마다 방어 +1 (최대 +4).', fx: { perTag: { tag: 'military', per: 2, res: 'defense', max: 4 } } },
+    r_grimoire:  { name: '마도서', icon: 'r_grimoire', rarity: 'epic', tag: 'arcane', text: '마도 건물을 두 채 더 센 것으로 칩니다 (마도 시너지에 +2).', fx: { tagBonus: { arcane: 2 } } },
+    r_well:      { name: '마을 우물', icon: 'r_well', rarity: 'common', text: '식량 유지비가 2 줄어듭니다.', fx: { upkeep: -2 } },
+    r_cart:      { name: '손수레', icon: 'r_cart', rarity: 'rare', text: '건물을 세울 때 목재 비용이 2 줄어듭니다.', fx: { woodDiscount: 2 } },
+    r_seedbank:  { name: '종자 창고', icon: 'r_seedbank', rarity: 'rare', text: '계절이 바뀔 때마다 식량 +8을 얻습니다.', fx: { seasonGrain: 8 } }
   };
 
   /* 왕국 계절 사건 */
@@ -377,6 +386,15 @@ window.CAH = window.CAH || {};
         { label: '값을 깎다', desc: '금화 +6', fx: { res: { gold: 6 } } },
         { label: '거래를 접다', desc: '명성 +2', fx: { prestige: 2 } }
       ] }
+  ];
+
+  /* 계열 시너지 (v1.8) */
+  C.SYNERGY = [
+    { id: 'commerce', name: '상업', icon: 'i_gold', at: [3, 6], text: '상업 3곳: 금화 +2/턴 · 6곳: 금화 +5/턴' },
+    { id: 'agri', name: '농업', icon: 'i_grain', at: [3, 6], text: '농업 3곳: 식량 +2/턴 · 6곳: 식량 +4/턴' },
+    { id: 'faith', name: '신앙', icon: 'i_prestige', at: [3, 6], text: '신앙 3곳: 명성 +1/턴 · 6곳: 명성 +3/턴' },
+    { id: 'military', name: '군사', icon: 'r_shield', at: [3, 6], text: '군사 3곳: 방어 +2 · 6곳: 방어 +4' },
+    { id: 'arcane', name: '마도', icon: 'r_grimoire', at: [3, 6], text: '마도 3곳: 보상 선택지 +1 · 6곳: 손패 +1' }
   ];
 
   /* 지도자 */

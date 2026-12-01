@@ -327,6 +327,25 @@
     } else chargeBtn.classList.add('hidden');
 
     /* 연대기 */
+    const synRow = $('#synRow');
+    if (synRow) {
+      const act = C.SYNERGY.filter(sy => (eco.synTier[sy.id] || 0) > 0);
+      synRow.innerHTML = '';
+      if (!act.length) synRow.classList.add('hidden');
+      else {
+        synRow.classList.remove('hidden');
+        act.forEach(sy => {
+          const t = eco.synTier[sy.id];
+          const b = el('button', 'synChip t' + t);
+          b.innerHTML = '<img src="' + assetUrl(sy.icon) + '">' + sy.name + ' ' + (eco.syn[sy.id] || 0) + (t >= 2 ? ' ★' : '');
+          b.title = sy.text;
+          b.addEventListener('click', openSynergySheet);
+          synRow.appendChild(b);
+        });
+      }
+    }
+
+    /* 연대기 */
     const ll = $('#logList'); ll.innerHTML = '';
     st.log.slice(-24).reverse().forEach(item => {
       const row2 = el('div', 'logItem ' + item.kind);
@@ -970,6 +989,7 @@
       });
       box.appendChild(el('div', 'tagRow',
         '<span class="tag">' + esc(C.BUILD[info.type].name) + '</span>' +
+        (C.BUILD[info.type].tags || []).map(t => '<span class="tag syn">' + esc(C.TAGS[t].name) + '</span>').join('') +
         (info.tier >= 2 ? '<span class="tag green">' + C.TIER_NAME[info.tier] + '</span>' : '') +
         (info.tier === 0 ? '<span class="tag red">공급 없음</span>' : '') +
         (info.route ? '<span class="tag green">교역로</span>' : '') +
@@ -1008,8 +1028,33 @@
     btns.appendChild(b); sheet.appendChild(btns);
   }
 
-  function showCrisisInfo() {
+  function openSynergySheet() {
     const st = C.st;
+    if (!st) return;
+    const eco = C.evaluate(st);
+    const root = openModal();
+    const sheet = $('.sheet', root);
+    sheet.innerHTML = '<h2>계열 시너지</h2><p class="sub">같은 계열 건물을 모으면 효과가 켜집니다. 3곳에서 1단계, 6곳에서 2단계.</p>';
+    const list = el('div', 'codexList');
+    C.SYNERGY.forEach(sy => {
+      const n = eco.syn[sy.id] || 0;
+      const t = eco.synTier[sy.id] || 0;
+      const next = n < sy.at[0] ? sy.at[0] - n : n < sy.at[1] ? sy.at[1] - n : 0;
+      const item = el('div', 'codexItem' + (t ? ' on' : ''));
+      item.appendChild(imgEl(sy.icon));
+      item.appendChild(el('div', 'ci', '<div class="cn">' + esc(sy.name) + ' <span class="ctag">' + n + '곳' +
+        (t ? ' · ' + (t >= 2 ? '2단계' : '1단계') : '') + '</span></div>' +
+        '<div class="cd">' + esc(sy.text) + (next ? '<br>다음 단계까지 ' + next + '곳' : '<br>최대 단계입니다') + '</div>'));
+      list.appendChild(item);
+    });
+    sheet.appendChild(list);
+    const btns = el('div', 'sheetBtns');
+    const b = el('button', 'btn', '닫기');
+    b.addEventListener('click', closeModal);
+    btns.appendChild(b); sheet.appendChild(btns);
+  }
+
+  function showCrisisInfo() {    const st = C.st;
     if (!st) return;
     const root = openModal();
     const sheet = $('.sheet', root);
@@ -1092,9 +1137,9 @@
     const root = openModal();
     const sheet = $('.sheet', root);
     const paint = () => {
-      sheet.innerHTML = '<h2>왕국 도감</h2><p class="sub">건물과 유물, 지도자, 지형, 돌발 사건을 살펴봅니다.</p>';
+      sheet.innerHTML = '<h2>왕국 도감</h2><p class="sub">건물과 유물, 지도자, 지형, 돌발 사건, 계열 시너지를 살펴봅니다.</p>';
       const tabs = el('div', 'tabRow');
-      const defs = [['build', '건물'], ['relic', '유물'], ['leader', '지도자'], ['terrain', '지형'], ['event', '사건']];
+      const defs = [['build', '건물'], ['relic', '유물'], ['leader', '지도자'], ['terrain', '지형'], ['event', '사건'], ['syn', '시너지']];
       defs.forEach(d => {
         const b = el('button', 'tab' + (tab === d[0] ? ' on' : ''), d[1]);
         b.addEventListener('click', () => { tab = d[0]; paint(); A.sfx('click'); });
@@ -1115,7 +1160,8 @@
           item.appendChild(el('div', 'ci', '<div class="cn">' + esc(d.name) + '</div>' +
             '<div class="cd">' + esc(d.desc) + '<br>' +
             esc(d.terrain ? d.terrain.map(x => C.TERRAIN[x].name).join('·') : '모든 지형') +
-            (cost.length ? ' · ' + cost.join(' · ') : '') + '</div>'));
+            (cost.length ? ' · ' + cost.join(' · ') : '') +
+            (d.tags && d.tags.length ? '<br><span class="cdTag">' + d.tags.map(x => C.TAGS[x].name).join(' · ') + '</span>' : '') + '</div>'));
           list.appendChild(item);
         });
       } else if (tab === 'relic') {
@@ -1147,6 +1193,15 @@
           ev.choices.forEach(c => ch.appendChild(el('div', 'evMini', '<b>' + esc(c.label) + '</b> ' + esc(c.desc))));
           ci.appendChild(ch);
           item.appendChild(ci);
+          list.appendChild(item);
+        });
+      } else if (tab === 'syn') {
+        C.SYNERGY.forEach(sy => {
+          const names = Object.keys(C.BUILD).filter(t => (C.BUILD[t].tags || []).indexOf(sy.id) >= 0).map(t => C.BUILD[t].name);
+          const item = el('div', 'codexItem');
+          item.appendChild(imgEl(sy.icon));
+          item.appendChild(el('div', 'ci', '<div class="cn">' + esc(sy.name) + ' 계열 <span class="ctag">' + sy.at[0] + '곳 / ' + sy.at[1] + '곳</span></div>' +
+            '<div class="cd">' + esc(sy.text) + '<br><b>' + esc(names.join(' · ')) + '</b></div>'));
           list.appendChild(item);
         });
       } else {

@@ -210,7 +210,8 @@
     st = st || C.st;
     let n = 5;
     if (st.relics.indexOf('r_hourglass') >= 0) n += 1;
-    return Math.min(6, n);
+    if (C.tagCount(st, 'arcane') >= 6) n += 1;
+    return Math.min(7, n);
   };
 
   C.drawCards = function (n) {
@@ -704,6 +705,10 @@
     }
     st.phase = 'play';
     C.log(C.josa(C.SEASON[nextSeason].name, '이', '가') + ' 시작됩니다. 위기: ' + st.crisis.name, 'season');
+    if (st.relics.indexOf('r_seedbank') >= 0) {
+      st.res.grain += 8;
+      C.log('종자 창고에서 식량 +8을 꺼냈습니다.', 'good');
+    }
     C.evaluate(st);
     C.openDraft('turn');
     return { type: 'draft' };
@@ -713,7 +718,8 @@
   C.openDraft = function (reason) {
     const st = C.st;
     const lib = Object.keys(st.board).some(k => st.board[k].b && st.board[k].b.t === 'library');
-    const n = 3 + (st.relics.indexOf('r_quill') >= 0 ? 1 : 0) + (lib ? 1 : 0);
+    const arcane = C.tagCount(st, 'arcane') >= 3 ? 1 : 0;
+    const n = 3 + (st.relics.indexOf('r_quill') >= 0 ? 1 : 0) + (lib ? 1 : 0) + arcane;
     const rng = C.rng((st.seed ^ (st.turn * 15731 + (reason === 'extra' ? 7 : 0))) >>> 0);
     const opts = [];
     const ownedRelics = st.relics.slice();
