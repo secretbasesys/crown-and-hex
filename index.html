@@ -843,7 +843,7 @@ window.CAH = window.CAH || {};
 (function (C) {
   'use strict';
 
-  C.VERSION = '2.5.0';
+  C.VERSION = '2.6.0';
   C.RADIUS = 3;
 
   C.TERRAIN = {
@@ -1254,28 +1254,28 @@ window.CAH = window.CAH || {};
   /* 계열 시너지 (v1.8) */
   /* 앞선 사건의 선택·계절 위기에 따라 이어지는 사건 (v2.4) */
   C.EVENT = C.EVENT.concat([
-    { id: 'ev_bandit_again', season: 1, art: 'e_bandit_again', name: '협약을 어긴 두목', chain: true, requires: ['bandit_paid'], requiresText: '산적에게 통행세를 지불',
+    { id: 'ev_bandit_again', season: -1, art: 'e_bandit_again', name: '협약을 어긴 두목', chain: true, requires: ['bandit_paid'], requiresText: '산적에게 통행세를 지불',
       text: '통행세를 받아 간 산적 두목이 약속을 어겼습니다. 부하들이 밤사이 마차를 털어 금화를 가져갔습니다.',
       choices: [
         { label: '추격대 파견', desc: '금화 -8, 철재 -2 → 명성 +9, 위기 -2', cost: { gold: 8, iron: 2 }, fx: { prestige: 9, crisisRelief: 2 }, flag: 'bandit_fought' },
         { label: '두 배로 지불', desc: '금화 -18 → 이번 계절 위기 -3', cost: { gold: 18 }, fx: { crisisRelief: 3 } },
         { label: '길을 버린다', desc: '금화 -4, 명성 -4', cost: { gold: 4 }, fx: { res: { gold: -4 }, prestige: -4 } }
       ] },
-    { id: 'ev_bandit_bounty', season: 1, art: 'e_bandit_bounty', name: '비어 버린 소굴', chain: true, requires: ['bandit_fought'], requiresText: '산적 토벌대 파견',
+    { id: 'ev_bandit_bounty', season: -1, art: 'e_bandit_bounty', name: '비어 버린 소굴', chain: true, requires: ['bandit_fought'], requiresText: '산적 토벌대 파견',
       text: '토벌대가 산적 소굴을 비웠습니다. 굴 안에는 빼앗긴 짐과 오래된 보물이 쌓여 있습니다.',
       choices: [
         { label: '노획물 회수', desc: '금화 +16, 철재 +4, 명성 +4', fx: { res: { gold: 16, iron: 4 }, prestige: 4 } },
         { label: '마을에 돌려주다', desc: '명성 +13, 마을 카드 1장', fx: { prestige: 13, card: ['c_village'] } },
         { label: '보물 상자 개봉', desc: '금화 -6 → 유물 1개', cost: { gold: 6 }, fx: { relic: 'random' } }
       ] },
-    { id: 'ev_caravan_second', season: 0, art: 'e_caravan_second', name: '다시 온 상단', chain: true, requires: ['caravan_deal'], requiresText: '상단과 교역 협약',
+    { id: 'ev_caravan_second', season: -1, art: 'e_caravan_second', name: '다시 온 상단', chain: true, requires: ['caravan_deal'], requiresText: '상단과 교역 협약',
       text: '지난 계절 교역 협약을 맺은 상단이 더 큰 마차를 끌고 돌아왔습니다. 상설 거래를 제안합니다.',
       choices: [
         { label: '상설 교역소 개설', desc: '금화 -12 → 매 턴 금화 +2 (이번 판 내내)', cost: { gold: 12 }, fx: { goldPerTurn: 2 } },
         { label: '물품 독점 계약', desc: '금화 -20 → 유물 1개, 명성 +3', cost: { gold: 20 }, fx: { relic: 'random', prestige: 3 } },
         { label: '한 번만 거래', desc: '금화 +10, 목재 +5', fx: { res: { gold: 10, wood: 5 } } }
       ] },
-    { id: 'ev_hungry_return', seasons: [2, 3], art: 'e_hungry_return', name: '다시 찾아온 사람들', chain: true, requires: ['hungry_refused'], requiresText: '굶주린 마을을 외면',
+    { id: 'ev_hungry_return', season: -1, art: 'e_hungry_return', name: '다시 찾아온 사람들', chain: true, requires: ['hungry_refused'], requiresText: '굶주린 마을을 외면',
       text: '지난번 문을 닫았던 굶주린 이들이 다시 찾아왔습니다. 이번에는 아이들이 앞장서 서 있습니다.',
       choices: [
         { label: '곳간을 열다', desc: '식량 -8 → 명성 +14', cost: { grain: 8 }, fx: { prestige: 14 } },
@@ -1418,7 +1418,7 @@ window.CAH = window.CAH || {};
     { no: 5, name: '몰락의 왕관', desc: '목표 +80, 위기 +2, 시작 자원 -14%, 장부 2장.', goal: 80, crisis: 2, start: 14, junk: 2 },
     { no: 6, name: '가중 세금', desc: '목표 +95, 위기 +3, 장부 2장, 식량 유지비 +1.', goal: 95, crisis: 3, start: 14, junk: 2, upkeep: 1 },
     { no: 7, name: '긴 겨울', desc: '목표 +105, 위기 +3, 장부 2장, 식량 유지비 +2.', goal: 105, crisis: 3, start: 16, junk: 2, upkeep: 2 },
-    { no: 8, name: '최후의 왕국', desc: '목표 +125, 위기 +3, 장부 3장, 식량 유지비 +2, 시작 자원 -14%.', goal: 125, crisis: 3, start: 14, junk: 3, upkeep: 2 }
+    { no: 8, name: '최후의 왕국', desc: '목표 +130, 위기 +3, 장부 3장, 식량 유지비 +2, 시작 자원 -14%.', goal: 130, crisis: 3, start: 14, junk: 3, upkeep: 2 }
   ];
 
   /* 업적 */
