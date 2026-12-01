@@ -295,6 +295,29 @@
           ctx.drawImage(img, p.x - sz / 2, p.y - sz * 0.60, sz, sz);
           ctx.restore();
         }
+        // 소비 건물 미리보기: 연결될 생산 건물을 점선으로 보여 준다
+        const def = C.BUILD[card.build];
+        if (def.kind === 'consumer') {
+          const reach = eco.link2 ? 2 : 1;
+          const near = eco.producers.filter(pr => pr.res === def.need &&
+            C.HEX.dist(C.HEX.parse(pr.key), C.HEX.parse(st.preview)) <= reach);
+          near.forEach(pr => {
+            const q = R.center(pr.key);
+            ctx.save();
+            ctx.strokeStyle = 'rgba(255,236,170,0.85)';
+            ctx.lineWidth = Math.max(1.2, S * 0.055);
+            ctx.setLineDash([4, 4]);
+            ctx.beginPath();
+            ctx.moveTo(q.x, q.y);
+            ctx.lineTo(p.x, p.y);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.strokeStyle = 'rgba(255,246,210,0.9)';
+            ctx.lineWidth = Math.max(1.4, S * 0.05);
+            ctx.beginPath(); ctx.arc(q.x, q.y, S * 0.52, 0, 7); ctx.stroke();
+            ctx.restore();
+          });
+        }
       }
     }
 
