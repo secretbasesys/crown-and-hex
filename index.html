@@ -843,7 +843,7 @@ window.CAH = window.CAH || {};
 (function (C) {
   'use strict';
 
-  C.VERSION = '2.7.0';
+  C.VERSION = '2.7.1';
   C.RADIUS = 3;
 
   C.TERRAIN = {
@@ -3624,7 +3624,9 @@ window.CAH = window.CAH || {};
     $('#metaLine').textContent = '왕국 ' + (m.games || 0) + '회 · 왕관 ' + (m.wins || 0) + '회 · 최고 명성 ' + fmt(m.bestPrestige || 0);
     $('#verLine').textContent = 'v' + C.VERSION + ' · 오늘의 왕국 ' + C.todayKey().slice(5).replace('-', '.');
     const db = Math.max((m.dailyBest || {})[C.todayKey()] || 0, dailyTop(C.todayKey()));
-    $('#btn-daily').textContent = db ? '오늘의 왕국 · 최고 ' + db : '오늘의 왕국';
+    $('#btn-daily').textContent = '오늘의 왕국';
+    $('#metaLine').textContent = '왕국 ' + (m.games || 0) + '회 · 왕관 ' + (m.wins || 0) + '회 · 최고 명성 ' + fmt(m.bestPrestige || 0) +
+      (db ? ' · 오늘 ' + fmt(db) : '');
   }
 
   function dailyTop(key) {
