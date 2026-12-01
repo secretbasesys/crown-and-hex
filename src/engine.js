@@ -28,6 +28,8 @@
   };
 
   /* ---------- 새 왕국 ---------- */
+  C.BUILD_LIMIT = 2;
+
   C.BASE_DECK = ['c_farm', 'c_farm', 'c_lumber', 'c_lumber', 'c_mine', 'c_village', 'c_village',
     'c_market', 'c_windmill', 'd_harvest', 'd_timber', 'd_subsidy'];
 
@@ -52,7 +54,7 @@
         iron: Math.max(0, L.start.iron - Math.floor(ascD.start / 4)),
         grain: L.start.grain
       },
-      prestige: 0, seasonStartPrestige: 0, seasonBuilds: 0,
+      prestige: 0, seasonStartPrestige: 0, seasonBuilds: 0, buildsThisTurn: 0,
       board: C.genBoard(seed),
       hand: [], deck: [], discard: [],
       relics: [L.relic],
@@ -208,6 +210,10 @@
     if (!card) return { mode: 'blocked' };
     st.preview = null;
     if (card.type === 'building') {
+      if ((st.buildsThisTurn || 0) >= C.BUILD_LIMIT) {
+        st.sel = null;
+        return { mode: 'limit', reason: '이번 턴에는 ' + C.BUILD_LIMIT + '채까지 세울 수 있습니다' };
+      }
       st.sel = { i: i };
       st.target = null;
       const def = C.BUILD[card.build];
@@ -319,6 +325,7 @@
   C.confirmPlace = function () {
     const st = C.st;
     if (!st || !st.sel || !st.preview) return { ok: false };
+    if ((st.buildsThisTurn || 0) >= C.BUILD_LIMIT) return { ok: false, reason: '이번 턴에는 ' + C.BUILD_LIMIT + '채까지 세울 수 있습니다' };
     const key = st.preview;
     const cardId = st.hand[st.sel.i];
     const card = C.CARD[cardId];
@@ -334,6 +341,7 @@
     st.discard.push(cardId);
     if (st.relics.indexOf('r_banner') >= 0) st.seasonFirstUsed = true;
     st.stats.built++;
+    st.buildsThisTurn = (st.buildsThisTurn || 0) + 1;
     st.seasonBuilds = (st.seasonBuilds || 0) + 1;
     st.stats.turnBuilds = (st.stats.turnBuilds || 0) + 1;
     st.stats.maxTurnBuilds = Math.max(st.stats.maxTurnBuilds, st.stats.turnBuilds);
@@ -673,6 +681,7 @@
     const s = C.st;
     s.turn++;
     s.phase = 'play';
+    s.buildsThisTurn = 0;
     s.sel = null; s.target = null; s.preview = null;
     s.draft = null;
     C.drawCards(C.handSize(s) - s.hand.length);
@@ -696,7 +705,7 @@
 
   C.prestigeTarget = function (st) {
     st = st || C.st;
-    return 95 + C.ASC[st.asc].goal;
+    return 125 + C.ASC[st.asc].goal;
   };
 
   /* ---------- 완주 ---------- */

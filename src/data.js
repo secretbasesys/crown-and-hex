@@ -6,7 +6,7 @@ window.CAH = window.CAH || {};
 (function (C) {
   'use strict';
 
-  C.VERSION = '1.2.0';
+  C.VERSION = '1.3.0';
   C.RADIUS = 3;
 
   C.TERRAIN = {
@@ -244,11 +244,11 @@ window.CAH = window.CAH || {};
   /* 승천(난이도) */
   C.ASC = [
     { no: 0, name: '평화로운 개척', desc: '기본 규칙으로 왕국을 세웁니다.', goal: 0, crisis: 0, start: 0, junk: 0 },
-    { no: 1, name: '흉년', desc: '시작 금화 -5, 목표 명성 +12.', goal: 12, crisis: 0, start: 5, junk: 0 },
-    { no: 2, name: '마른 땅', desc: '목표 +24, 계절 위기 강도 +1.', goal: 24, crisis: 1, start: 5, junk: 0 },
-    { no: 3, name: '가난한 왕국', desc: '시작 자원 -20%, 목표 +36, 위기 +1.', goal: 36, crisis: 1, start: 10, junk: 0 },
-    { no: 4, name: '부패한 장부', desc: '목표 +48, 위기 +2, 덱에 쓸모없는 장부 2장.', goal: 48, crisis: 2, start: 10, junk: 2 },
-    { no: 5, name: '몰락의 왕관', desc: '목표 +60, 위기 +2, 시작 자원 -30%.', goal: 60, crisis: 2, start: 14, junk: 2 }
+    { no: 1, name: '흉년', desc: '시작 금화 -5, 목표 명성 +15.', goal: 15, crisis: 0, start: 5, junk: 0 },
+    { no: 2, name: '마른 땅', desc: '목표 +30, 계절 위기 강도 +1.', goal: 30, crisis: 1, start: 5, junk: 0 },
+    { no: 3, name: '가난한 왕국', desc: '시작 자원 -20%, 목표 +45, 위기 +1.', goal: 45, crisis: 1, start: 10, junk: 0 },
+    { no: 4, name: '부패한 장부', desc: '목표 +60, 위기 +2, 덱에 쓸모없는 장부 2장.', goal: 60, crisis: 2, start: 10, junk: 2 },
+    { no: 5, name: '몰락의 왕관', desc: '목표 +75, 위기 +2, 시작 자원 -30%.', goal: 75, crisis: 2, start: 14, junk: 2 }
   ];
 
   /* 업적 */

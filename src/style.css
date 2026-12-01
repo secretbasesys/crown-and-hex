@@ -280,6 +280,7 @@ html, body {
 .previewBar .pvCost img { width: 12px; height: 12px; image-rendering: pixelated; }
 .previewBar .pvGain { font-size: 11px; color: #b7e39c; white-space: nowrap; }
 .previewBar .pvHint { font-size: 10.5px; color: #d8e6c4; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.previewBar .pvCount { font-size: 10px; color: #f0dfae; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .previewBar .pvGain .bad { color: #f0a08e; }
 .previewBar .pvTier { font-size: 10px; color: #ffe08a; }
 .previewBar .pvBtns { margin-left: auto; display: flex; gap: 6px; }

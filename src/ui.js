@@ -343,7 +343,9 @@
 
     const endBtn = $('#btn-end');
     endBtn.disabled = st.phase !== 'play';
-    endBtn.textContent = st.phase === 'play' ? '턴 종료' : (st.phase === 'draft' ? '보상 선택 중' : st.phase === 'season' ? '계절 정산' : '정산 중');
+    endBtn.textContent = st.phase === 'play'
+      ? ('턴 종료' + (st.buildsThisTurn < C.BUILD_LIMIT ? ' · 건설 ' + st.buildsThisTurn + '/' + C.BUILD_LIMIT : ''))
+      : (st.phase === 'draft' ? '보상 선택 중' : st.phase === 'season' ? '계절 정산' : '정산 중');
 
     $('#btn-cancel').classList.toggle('hidden', !(st.sel || st.target));
     updatePreviewBar();
@@ -410,6 +412,8 @@
       const card = st.sel ? C.CARD[st.hand[st.sel.i]] : C.CARD[st.hand[st.target.i]];
       bar.appendChild(el('div', 'pvName', esc(card ? card.name : '')));
       bar.appendChild(el('div', 'pvHint', esc(pendingHint || '땅을 탭하세요')));
+      const left = C.BUILD_LIMIT - (st.buildsThisTurn || 0);
+      bar.appendChild(el('div', 'pvCount', '건설 ' + (st.buildsThisTurn || 0) + '/' + C.BUILD_LIMIT));
       if (st.target && C.CARD[st.hand[st.target.i]] && C.CARD[st.hand[st.target.i]].target === 'building') {
         bar.querySelector('.pvHint').textContent = '철거할 건물을 탭하세요';
       }
@@ -467,6 +471,7 @@
     if (r.mode === 'poor') { A.sfx('error'); toast(r.reason, 'bad'); C.Render.shake(); return; }
     if (r.mode === 'noTarget') { A.sfx('error'); toast(r.reason, 'bad'); return; }
     if (r.mode === 'noPlace') { A.sfx('error'); toast(r.reason, 'bad'); return; }
+    if (r.mode === 'limit') { A.sfx('error'); toast(r.reason, 'bad'); return; }
     if (r.mode === 'place') { A.sfx('select'); hint(r.count + '곳에 세울 수 있습니다 · 땅을 탭하세요'); }
     else if (r.mode === 'target') { A.sfx('select'); hint(r.kind === 'ruins' ? '개간할 폐허를 탭하세요' : '연결할 소비 건물을 탭하세요'); }
     else if (r.mode === 'applied') { A.sfx('reward'); toast(r.msg || '사용했습니다', 'good'); }
@@ -616,7 +621,7 @@
       { art: ['b_farm', 'b_village'], title: '1. 카드를 고르세요', text: '아래 손패의 <b>건물 카드</b>를 탭하면 지을 수 있는 땅이 빛납니다.' },
       { art: ['b_farm', 'c_farm'], title: '2. 땅을 탭하세요', text: '땅을 한 번 탭하면 <b>예상 산출</b>이 보이고, 한 번 더 탭하면 건설됩니다.' },
       { art: ['c_farm', 'c_village'], title: '3. 공급망을 이으세요', text: '<b>생산 건물</b> 옆에 <b>소비 건물</b>을 붙이면 자립 → 번영 → 황금기로 커집니다.' },
-      { art: ['i_prestige', 's_summer'], title: '4. 20턴의 왕국', text: '턴을 마치면 보상을 고르고, 5턴마다 계절 목표와 위기가 찾아옵니다. <b>명성 95</b>를 넘기면 왕관을 얻습니다.' }
+      { art: ['i_prestige', 's_summer'], title: '4. 20턴의 왕국', text: '턴을 마치면 보상을 고르고, 5턴마다 계절 목표와 위기가 찾아옵니다. <b>명성 ' + C.prestigeTarget({asc:0}) + '</b>를 넘기면 왕관을 얻습니다.' }
     ];
     let idx = 0;
     const root = openModal();
