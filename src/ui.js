@@ -35,15 +35,19 @@
 
   const DECREE_ART = {
     d_harvest: 'i_grain', d_timber: 'i_wood', d_prospect: 'i_iron', d_subsidy: 'i_gold',
+    d_forage: 'i_grain', d_levy: 'i_gold', d_bounty: 'i_prestige',
     d_audit: 'i_gold', d_smuggle: 'k_supply', d_route: 'k_route', d_patent: 'k_patent',
     d_reclaim: 'k_reclaim', d_settlers: 'b_village', d_festival: 'k_festival', d_artisan: 'b_forge',
-    d_muster: 'b_watch', d_vision: 'k_fate', d_reliquary: 'k_relic', d_junk: 'k_junk'
+    d_muster: 'b_watch', d_vision: 'k_fate', d_reliquary: 'k_relic', d_junk: 'k_junk',
+    d_demolish: 'k_demolish'
   };
   const DECREE_SUB = {
     d_harvest: '식량 +10', d_timber: '목재 +8', d_prospect: '철재 +6', d_subsidy: '금화 +14',
+    d_forage: '식량+4 철재+2', d_levy: '금화+10 명성-2', d_bounty: '금화+6 명성+3',
     d_audit: '금화8 · 명성3', d_smuggle: '자원+4 · 명성-3', d_route: '두 칸 연결', d_patent: '티어 +1',
     d_reclaim: '폐허 → 초원', d_settlers: '마을 2장', d_festival: '명성 +8', d_artisan: '대장간 + 철재2',
-    d_muster: '망루 + 금화4', d_vision: '즉시 드래프트', d_reliquary: '유물 1개', d_junk: '효과 없음'
+    d_muster: '망루 + 금화4', d_vision: '즉시 드래프트', d_reliquary: '유물 1개', d_junk: '효과 없음',
+    d_demolish: '건물 철거'
   };
   const SHORT_OUT = {
     village: '식량 → 금화2·명성1', chapel: '식량 → 명성2', market: '목재 → 금화3',
@@ -224,7 +228,8 @@
     setAppHeight();
     paintSound();
     renderAll();
-    if (C.st.phase === 'draft') openDraftModal();
+    if (!C.meta.tutorialDone) openTutorial();
+    else if (C.st.phase === 'draft') openDraftModal();
     else if (C.st.phase === 'season') openSeasonModal(C.st.seasonResult);
     else if (C.st.phase === 'over') openResultModal();
   }
@@ -397,6 +402,9 @@
       const card = st.sel ? C.CARD[st.hand[st.sel.i]] : C.CARD[st.hand[st.target.i]];
       bar.appendChild(el('div', 'pvName', esc(card ? card.name : '')));
       bar.appendChild(el('div', 'pvHint', esc(pendingHint || '땅을 탭하세요')));
+      if (st.target && C.CARD[st.hand[st.target.i]] && C.CARD[st.hand[st.target.i]].target === 'building') {
+        bar.querySelector('.pvHint').textContent = '철거할 건물을 탭하세요';
+      }
       const btns0 = el('div', 'pvBtns');
       const c0 = el('button', 'btn small ghost', '취소');
       c0.addEventListener('click', (e) => { e.stopPropagation(); C.cancelSelection(); renderAll(); });
@@ -493,6 +501,12 @@
       });
     }
     pendingHint = '';
+    if (r.eco) {
+      const c = r.eco.consumers.filter(x => x.key === key)[0];
+      if (c && c.tier >= 1) {
+        setTimeout(() => C.Render.float(key, C.TIER_NAME[c.tier] + '!', C.TIER_COLOR[c.tier]), 220);
+      }
+    }
     renderAll();
   }
 
@@ -534,6 +548,7 @@
       i++;
       setTimeout(() => C.Render.float(c.key, parts.join(' '), c.tier >= 3 ? '#ffe08a' : '#e5f0d0'), 120 + i * 70);
     });
+    showTurnSummary(p);
     if (p.bandit) toast('산적이 금화 ' + p.bandit + '을 털어갔습니다', 'bad');
     if (p.famine) toast('식량이 모자라 궁핍에 빠졌습니다 · 명성 -4', 'bad');
     renderAll();
@@ -543,6 +558,80 @@
     if (step.type === 'season') openSeasonModal(step.result);
     else openDraftModal();
     busy = false;
+  }
+
+  function showTurnSummary(p) {
+    const st = C.st;
+    const season = C.SEASON[Math.floor((st.turn - 1) / 5) % 4];
+    const box = el('div', 'turnSum');
+    box.appendChild(el('div', 'tsHead', esc(season.name) + ' · ' + st.turn + '턴 정산'));
+    const rows = [
+      ['i_gold', p.gain.gold, '금화'],
+      ['i_wood', p.gain.wood, '목재'],
+      ['i_iron', p.gain.iron, '철재'],
+      ['i_grain', p.gain.grain - p.upkeep, '식량'],
+      ['i_prestige', p.gain.prestige, '명성']
+    ];
+    rows.forEach(r => {
+      if (!r[1]) return;
+      const row = el('div', 'tsRow' + (r[1] < 0 ? ' minus' : ''));
+      row.appendChild(imgEl(r[0]));
+      row.appendChild(el('span', null, r[2]));
+      row.appendChild(el('b', null, signed(r[1])));
+      box.appendChild(row);
+    });
+    if (p.bandit) box.appendChild(el('div', 'tsNote', '산적 -' + p.bandit + ' 금화'));
+    if (p.famine) box.appendChild(el('div', 'tsNote', '식량 부족 · 명성 -4'));
+    $('#boardWrap').appendChild(box);
+    setTimeout(() => { box.classList.add('out'); setTimeout(() => box.remove(), 420); }, 950);
+  }
+
+  function showSeasonBanner(season, crisis) {
+    const wrap = el('div', 'seasonBanner');
+    const b = el('div', 'sb');
+    b.innerHTML = '<div><img src="' + assetUrl(season.icon) + '"><b>' + esc(season.name) + '</b></div>' +
+      '<div class="sbc">위기 «' + esc(crisis.name) + '» · ' + esc(crisis.counter) + '</div>';
+    wrap.appendChild(b);
+    $('#boardWrap').appendChild(wrap);
+    setTimeout(() => wrap.remove(), 1950);
+  }
+
+  function openTutorial() {
+    const steps = [
+      { art: ['b_farm', 'b_village'], title: '1. 카드를 고르세요', text: '아래 손패의 <b>건물 카드</b>를 탭하면 지을 수 있는 땅이 빛납니다.' },
+      { art: ['b_farm', 'c_farm'], title: '2. 땅을 탭하세요', text: '땅을 한 번 탭하면 <b>예상 산출</b>이 보이고, 한 번 더 탭하면 건설됩니다.' },
+      { art: ['c_farm', 'c_village'], title: '3. 공급망을 이으세요', text: '<b>생산 건물</b> 옆에 <b>소비 건물</b>을 붙이면 자립 → 번영 → 황금기로 커집니다.' },
+      { art: ['i_prestige', 's_summer'], title: '4. 20턴의 왕국', text: '턴을 마치면 보상을 고르고, 5턴마다 계절 목표와 위기가 찾아옵니다. <b>명성 95</b>를 넘기면 왕관을 얻습니다.' }
+    ];
+    let idx = 0;
+    const root = openModal();
+    const sheet = $('.sheet', root);
+    const paint = () => {
+      const s = steps[idx];
+      sheet.innerHTML = '<h2>왕국 세우기</h2><p class="sub">처음 오셨다면 이 네 가지만 기억하세요.</p>';
+      const art = el('div', 'tutArt');
+      s.art.forEach(a => art.appendChild(imgEl(a)));
+      sheet.appendChild(art);
+      sheet.appendChild(el('div', 'tutStep', '<div style="font-weight:900;font-size:13px;margin-bottom:4px">' + s.title + '</div>' + s.text));
+      const dots = el('div', 'tutDots');
+      steps.forEach((x, i) => dots.appendChild(el('i', i === idx ? 'on' : '')));
+      sheet.appendChild(dots);
+      const btns = el('div', 'sheetBtns');
+      const skip = el('button', 'btn ghost', '건너뛰기');
+      skip.addEventListener('click', () => { finish(); });
+      const next = el('button', 'btn primary', idx === steps.length - 1 ? '개척 시작' : '다음');
+      next.addEventListener('click', () => {
+        if (idx === steps.length - 1) return finish();
+        idx++; A.sfx('click'); paint();
+      });
+      btns.appendChild(skip); btns.appendChild(next);
+      sheet.appendChild(btns);
+    };
+    const finish = () => {
+      C.meta.tutorialDone = true; C.saveMeta();
+      closeModal();
+    };
+    paint();
   }
 
   /* ================= 계절 ================= */
@@ -689,7 +778,8 @@
     renderAll();
     const season = C.SEASON[Math.floor((st.turn - 1) / 5) % 4];
     if (st.turn % 5 === 1 && st.turn > 1) {
-      toast(season.name + '이 시작됩니다 · 위기 «' + st.crisis.name + '»', 'bad');
+      showSeasonBanner(season, st.crisis);
+      A.sfx('season');
     }
     if (st.phase === 'draft') openDraftModal();
     else if (st.phase === 'season') openSeasonModal(st.seasonResult);

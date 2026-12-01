@@ -6,7 +6,7 @@ window.CAH = window.CAH || {};
 (function (C) {
   'use strict';
 
-  C.VERSION = '1.0.0';
+  C.VERSION = '1.1.0';
   C.RADIUS = 3;
 
   C.TERRAIN = {
@@ -155,6 +155,10 @@ window.CAH = window.CAH || {};
   D('d_muster', '징집', '손패에 망루 카드 1장을 더하고 금화 +4를 얻습니다.');
   D('d_vision', '별빛 예언', '즉시 드래프트를 한 번 엽니다.', 'rare');
   D('d_reliquary', '유물 감정', '아직 없는 유물 하나를 즉시 얻습니다.', 'epic');
+  D('d_forage', '약초 채집', '식량 +4, 철재 +2를 얻습니다.');
+  D('d_levy', '징세', '금화 +10을 얻지만 명성 -2.');
+  D('d_bounty', '현상금 사냥', '금화 +6, 명성 +3을 얻습니다.', 'rare');
+  D('d_demolish', '철거', '건물 하나를 헐고 비용의 절반을 돌려받습니다.', 'common', 'building');
   D('d_junk', '부패한 장부', '아무 효과도 없습니다. 손에 들고 턴을 마치면 금화 1을 잃습니다.');
   C.CARD.d_festival.cost = { gold: 6 };
 

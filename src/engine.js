@@ -191,6 +191,8 @@
         if (hx.b && C.BUILD[hx.b.t].kind === 'consumer') out[k] = true;
       } else if (card.target === 'ruins') {
         if (hx.t === 'ruins' && !hx.b) out[k] = true;
+      } else if (card.target === 'building') {
+        if (hx.b && hx.b.t !== 'capital') out[k] = true;
       }
     });
     return out;
@@ -219,7 +221,11 @@
     if (card.target) {
       st.sel = null; st.target = { i: i };
       const set = C.targetSet();
-      if (!Object.keys(set).length) { st.target = null; return { mode: 'noTarget', reason: card.target === 'ruins' ? '개간할 폐허가 없습니다' : '소비 건물이 없습니다' }; }
+      if (!Object.keys(set).length) {
+        st.target = null;
+        const why = card.target === 'ruins' ? '개간할 폐허가 없습니다' : card.target === 'building' ? '철거할 건물이 없습니다' : '소비 건물이 없습니다';
+        return { mode: 'noTarget', reason: why };
+      }
       return { mode: 'target', kind: card.target, count: Object.keys(set).length };
     }
     C.applyDecree(i, null);
@@ -351,6 +357,8 @@
       if (!hx.b || C.BUILD[hx.b.t].kind !== 'consumer') return { mode: 'invalid', reason: '소비 건물을 골라 주세요' };
     } else if (card.target === 'ruins') {
       if (hx.t !== 'ruins' || hx.b) return { mode: 'invalid', reason: '빈 폐허를 골라 주세요' };
+    } else if (card.target === 'building') {
+      if (!hx.b || hx.b.t === 'capital') return { mode: 'invalid', reason: '철거할 건물을 골라 주세요' };
     }
     C.applyDecree(i, key);
     return { mode: 'applied', key: key };
@@ -376,12 +384,25 @@
       case 'd_timber': st.res.wood += 8; msg = '목재 +8'; break;
       case 'd_prospect': st.res.iron += 6; msg = '철재 +6'; break;
       case 'd_subsidy': st.res.gold += 14; msg = '금화 +14'; break;
+      case 'd_forage': st.res.grain += 4; st.res.iron += 2; msg = '식량 +4, 철재 +2'; break;
+      case 'd_levy': st.res.gold += 10; st.prestige = Math.max(0, st.prestige - 2); msg = '금화 +10, 명성 -2'; break;
+      case 'd_bounty': st.res.gold += 6; st.prestige += 3; msg = '금화 +6, 명성 +3'; break;
       case 'd_route':
         st.board[key].b.route = true; st.stats.routes++;
         msg = C.BUILD[st.board[key].b.t].name + '에 교역로를 냈습니다'; break;
       case 'd_patent':
         st.board[key].b.royal = (st.board[key].b.royal || 0) + 1;
         msg = C.BUILD[st.board[key].b.t].name + '에 왕실 인가를 내렸습니다'; break;
+      case 'd_demolish': {
+        const def = C.BUILD[st.board[key].b.t];
+        const back = Math.floor((def.cost.gold || 0) / 2);
+        st.res.gold += back;
+        const nm = def.name;
+        st.board[key].b = null;
+        st.stats.built = Math.max(1, st.stats.built - 1);
+        msg = C.josa(nm, '을', '를') + ' 헐었습니다 (금화 +' + back + ')';
+        break;
+      }
       case 'd_reclaim':
         st.board[key].t = 'meadow'; st.stats.reclaimed++;
         msg = '폐허를 초원으로 개간했습니다'; break;
@@ -701,6 +722,7 @@
     st.goal = C.rollGoal(st, 0);
     st.seasonFirstUsed = false;
     st.seasonStartPrestige = st.prestige;
+    st.charge = 1;
     C.evaluate(st);
     C.save();
     return st;

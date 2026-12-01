@@ -498,3 +498,50 @@ html, body {
 @media (min-width: 900px) {
   #btn-charge.hidden { display: none !important; }
 }
+
+
+/* ---------------- 턴 정산 · 계절 배너 ---------------- */
+.turnSum {
+  position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%);
+  background: rgba(14,22,16,.94); border: 2px solid #7f9a63;
+  padding: 9px 12px; min-width: 156px; z-index: 30; pointer-events: none;
+  clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+  box-shadow: 0 6px 18px rgba(0,0,0,.55);
+  animation: tsIn .22s ease-out;
+}
+.turnSum.out { animation: tsOut .4s ease-in forwards; }
+@keyframes tsIn { from { opacity: 0; transform: translate(-50%, -46%) scale(.96); } to { opacity: 1; } }
+@keyframes tsOut { to { opacity: 0; transform: translate(-50%, -54%) scale(.98); } }
+.turnSum .tsHead { font-size: 10px; letter-spacing: .12em; color: #a8c79a; margin-bottom: 5px; text-align: center; }
+.turnSum .tsRow { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 800; color: #f3e6c6; padding: 1px 0; font-variant-numeric: tabular-nums; }
+.turnSum .tsRow img { width: 16px; height: 16px; image-rendering: pixelated; }
+.turnSum .tsRow b { margin-left: auto; }
+.turnSum .tsRow.minus b { color: #f0a08e; }
+.turnSum .tsNote { font-size: 9.5px; color: #e0a48e; margin-top: 4px; text-align: center; }
+
+.seasonBanner {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  pointer-events: none; z-index: 28;
+}
+.seasonBanner .sb {
+  width: 100%; padding: 12px 0; text-align: center;
+  background: linear-gradient(180deg, rgba(16,26,18,.94), rgba(10,16,12,.88));
+  border-top: 2px solid #d9b865; border-bottom: 2px solid #d9b865;
+  animation: sbIn 1.9s ease-out forwards;
+}
+@keyframes sbIn {
+  0% { opacity: 0; transform: scaleY(.6); }
+  14% { opacity: 1; transform: scaleY(1); }
+  74% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.seasonBanner img { width: 40px; height: 40px; image-rendering: pixelated; vertical-align: middle; margin-right: 8px; }
+.seasonBanner b { font-size: 20px; color: #ffe9a6; letter-spacing: .04em; vertical-align: middle; }
+.seasonBanner .sbc { font-size: 11px; color: #efb9a2; margin-top: 4px; }
+.tutArt { display: flex; gap: 8px; justify-content: center; margin: 10px 0 6px; }
+.tutArt img { width: 64px; height: 64px; image-rendering: pixelated; }
+.tutStep { font-size: 12px; line-height: 1.6; color: #4a3a20; text-align: center; min-height: 58px; }
+.tutStep b { color: #2f6b2f; }
+.tutDots { display: flex; gap: 5px; justify-content: center; margin: 6px 0 2px; }
+.tutDots i { width: 7px; height: 7px; background: #c0aa80; display: block; }
+.tutDots i.on { background: #3a2a14; }

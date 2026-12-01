@@ -114,7 +114,7 @@ ICONS = ["i_grain", "i_wood", "i_iron", "i_gold", "i_prestige",
          "s_spring", "s_summer", "s_autumn", "s_winter"]
 TILES = ["t_meadow", "t_forest", "t_mountain", "t_river", "t_vein", "t_ruins"]
 SCENES = ["bg_title", "bg_ending"]
-DECREES = ["k_supply","k_route","k_patent","k_reclaim","k_festival","k_fate","k_relic","k_junk"]
+DECREES = ["k_supply","k_route","k_patent","k_reclaim","k_festival","k_fate","k_relic","k_junk","k_demolish"]
 RELICS = ["r_crown", "r_banner", "r_seal", "r_anvil", "r_crystal", "r_scales", "r_moss", "r_compass",
           "r_hourglass", "r_ring", "r_quill", "r_lantern", "r_key", "r_feather", "r_orb", "r_hammer",
           "r_bell", "r_map", "r_coin", "r_acorn"]

@@ -67,6 +67,7 @@ JOBS = [
     ("k_festival", "festive bunting banner with three triangular flags and ribbons, chunky pixels, " + PIX + ", " + CHROMA),
     ("k_fate", "glowing constellation of five pale blue stars connected by thin lines, chunky pixels, " + PIX + ", " + CHROMA),
     ("k_relic", "magnifying glass over a purple gem, chunky pixels, " + PIX + ", " + CHROMA),
+    ("k_demolish", "pickaxe and broken brick rubble, chunky pixels, " + PIX + ", " + CHROMA),
     ("k_junk", "moldy old ledger book with torn pages and a green stain, chunky pixels, " + PIX + ", " + CHROMA),
     # ---------------- 유물 (20) ----------------
     ("r_crown", "small golden crown relic icon with a red jewel, chunky pixels, " + PIX + ", " + CHROMA),
