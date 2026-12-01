@@ -98,13 +98,44 @@
   };
 
   C.rollGoal = function (st, season) {
-    const pool = C.GOAL_POOL;
+    const endless = !!(st.endless && (st.turn || 0) >= 21);
+    const pool = endless ? C.ENDLESS_GOAL_POOL : C.GOAL_POOL;
     const rng = C.rng((st.seed ^ (season * 7777 + st.turn * 31)) >>> 0);
     const g = pool[Math.floor(rng() * pool.length)];
-    // 끝없는 개척: 20턴마다 목표가 12%씩 무거워진다
-    const extra = st.endless ? Math.floor(Math.max(0, (st.turn || 21) - 21) / 20) : 0;
-    const target = Math.max(1, Math.round((g.base + g.step * season) * (1 + extra * 0.12)));
-    return { kind: g.kind, text: g.text.replace('%n', target), target: target };
+    let target;
+    if (endless) {
+      target = C.endlessGoalTarget(st, g);
+    } else {
+      // 캠페인: 계절이 깊을수록 높아진다
+      target = Math.max(1, Math.round(g.base + (g.step || 0) * season));
+    }
+    return { kind: g.kind, text: g.text.replace('%n', target), target: target, endless: endless };
+  };
+
+  /* 끝없는 개척 목표 — 지금 수입·보드에서 '한 단계 더'를 요구한다 */
+  C.endlessGoalTarget = function (st, g) {
+    const eco = st.eco || C.evaluate(st);
+    const D = C.ENDLESS_DYN;
+    const cap = D.cap || {};
+    const extra = Math.floor(Math.max(0, (st.turn || 21) - 21) / 20);
+    let v;
+    if (g.dyn) {
+      switch (g.dyn) {
+        case 'prestige': v = Math.round(eco.prestige * D.prestige); break;
+        case 'gold': v = Math.round(eco.inc.gold * (D.gold + extra * 2)); break;
+        case 'tier2': v = eco.consumers.filter(c => c.tier >= 2).length + D.tier2; break;
+        case 'links': v = eco.consumers.filter(c => c.links > 0).length + D.links; break;
+        default: v = g.base || 1;
+      }
+      v = Math.max(g.base || 1, Math.round(v));
+      if (cap[g.dyn] != null) v = Math.min(cap[g.dyn] + extra, v);
+      // 깊어질수록 같은 조건도 조금씩 무거워진다
+      v = Math.round(v * (1 + extra * 0.04));
+    } else {
+      // 고정 목표도 20턴마다 한 단계씩 올라간다 (황금기 5→7→9, 방어 5→8→10…)
+      v = Math.round((g.base || 1) + (g.step20 || 0) * extra);
+    }
+    return Math.max(1, v);
   };
 
   C.goalValue = function (st, goal) {
@@ -114,6 +145,8 @@
       case 'prestigeGain': return Math.max(0, st.prestige - (st.seasonStartPrestige || 0));
       case 'buildings': return eco.buildings;
       case 'tier2': return eco.consumers.filter(c => c.tier >= 2).length;
+      case 'tier3': return eco.consumers.filter(c => c.tier >= 3).length;
+      case 'defense': return eco.defense;
       case 'gold': return st.res.gold;
       case 'seasonBuilds': return st.seasonBuilds || 0;
       case 'links': return eco.consumers.filter(c => c.links > 0).length;
@@ -148,9 +181,10 @@
     return { id: fresh[Math.floor(rng() * fresh.length)].id };
   };
 
-  /* 사건이 지금 조건(앞선 선택·계절 위기)을 만족하는지 */
+  /* 사건이 지금 조건(앞선 선택·계절 위기·끝없는 개척 구간)을 만족하는지 */
   C.eventVisible = function (st, ev) {
     if (!ev) return false;
+    if (ev.endlessMin && (!st.endless || (st.turn || 0) < ev.endlessMin)) return false;
     if (ev.requires) {
       const flags = st.flags || {};
       if (!ev.requires.every(f => flags[f])) return false;

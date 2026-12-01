@@ -397,8 +397,44 @@ html, body {
 .deckHead { margin: 10px 0 5px; font-size: 11px; font-weight: 800; color: #4a3a20; letter-spacing: .04em; }
 .deckHead b { color: #8a6f42; }
 .deckList { display: flex; flex-wrap: wrap; gap: 4px; }
-.deckChip { display: inline-flex; align-items: center; gap: 4px; background: rgba(0,0,0,.06); border: 1px solid rgba(120,95,55,.35); padding: 2px 6px 2px 2px; font-size: 10.5px; color: #3f3220; }
+.deckChip {
+  display: inline-flex; align-items: center; gap: 4px; font: inherit;
+  background: rgba(0,0,0,.06); border: 1px solid rgba(120,95,55,.35);
+  padding: 2px 6px 2px 2px; font-size: 10.5px; color: #3f3220; cursor: pointer;
+  clip-path: polygon(3px 0, 100% 0, 100% calc(100% - 3px), calc(100% - 3px) 100%, 0 100%, 0 3px);
+}
+.deckChip:hover, .deckChip:focus-visible { background: rgba(217,184,101,.32); border-color: #b8892c; outline: none; }
+.deckChip:active { transform: translateY(1px); }
 .deckChip img { width: 22px; height: 22px; image-rendering: pixelated; }
+.deckChip .dcCost { display: inline-flex; align-items: center; gap: 1px; font-size: 9px; font-weight: 800; color: #6b5222; background: rgba(217,184,101,.35); padding: 0 3px; }
+.deckChip .dcCost img { width: 10px; height: 10px; image-rendering: pixelated; }
+.deckSortRow { display: flex; gap: 5px; margin: 0 0 6px; }
+.chipSort {
+  font: inherit; font-size: 10.5px; font-weight: 800; color: #4a3a20; cursor: pointer;
+  background: rgba(0,0,0,.05); border: 1px solid rgba(120,95,55,.4); padding: 4px 10px;
+}
+.chipSort.on { background: #3a2a14; color: #ffe4a8; border-color: #241809; }
+.deckHint { font-size: 9.5px; color: #8a6f42; line-height: 1.4; margin: 0 0 8px; }
+.cardDetail { display: flex; gap: 10px; align-items: center; margin: 4px 0 10px; }
+.cardDetail .cdIcon {
+  flex: 0 0 84px; width: 84px; height: 84px; display: grid; place-items: center;
+  background: radial-gradient(circle at 50% 60%, rgba(217,184,101,.35), rgba(0,0,0,.06) 70%);
+  border: 2px solid #6b5a38;
+}
+.cardDetail .cdIcon img { width: 74px; height: 74px; image-rendering: pixelated; object-fit: contain; }
+.cardDetail .cdInfo { flex: 1; min-width: 0; }
+.cdKind { display: flex; gap: 4px; flex-wrap: wrap; }
+.cdKind .ctag { font-size: 9px; background: #3a2a14; color: #ffe4a8; padding: 1px 5px; font-weight: 700; }
+.cdCostRow { display: flex; align-items: center; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+.cdCostRow .cdc { display: inline-flex; align-items: center; gap: 2px; font-size: 12px; font-weight: 800; color: #3a2a14; }
+.cdCostRow .cdc img { width: 16px; height: 16px; image-rendering: pixelated; }
+.cdCostRow .cdc.free { font-size: 11px; color: #7a6440; }
+.cdCostRow .cdRarity { margin-left: auto; font-size: 9.5px; font-weight: 800; color: #8a6f42; border: 1px solid rgba(120,95,55,.4); padding: 1px 6px; }
+.cdDesc { font-size: 11.5px; line-height: 1.5; color: #4a3a26; margin: 0 0 8px; }
+.cdRows { display: flex; flex-direction: column; gap: 3px; }
+.cdRow { display: flex; gap: 8px; font-size: 10.5px; line-height: 1.4; color: #4a3a26; }
+.cdRow b { flex: 0 0 40px; color: #7a6440; font-weight: 800; }
+.cdRow span { flex: 1; min-width: 0; }
 .recList { display: flex; flex-direction: column; gap: 5px; }
 .recRow {
   display: flex; align-items: center; gap: 8px;

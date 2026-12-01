@@ -834,7 +834,8 @@
     const head = el('div', 'evHead');
     head.appendChild(imgEl(ev.art, 'evArt'));
     const hd = el('div', 'evHeadText');
-    hd.innerHTML = '<div class="evKicker"><img src="' + assetUrl(season.icon) + '">' + esc(season.name) + ' · ' + (ev.chain ? '연쇄 사건' : '왕국 사건') + '</div>' +
+    hd.innerHTML = '<div class="evKicker"><img src="' + assetUrl(season.icon) + '">' + esc(season.name) + ' · ' +
+      (ev.chain ? '연쇄 사건' : ev.endlessMin ? '끝없는 개척 사건' : '왕국 사건') + '</div>' +
       '<h2>' + esc(ev.name) + '</h2>' +
       '<div class="evTurn">' + st.turn + '턴</div>';
     head.appendChild(hd);
@@ -842,6 +843,7 @@
 
     sheet.appendChild(el('p', 'evText', esc(ev.text)));
     if (ev.chain) sheet.appendChild(el('div', 'evChainNote', '앞선 선택(' + esc(ev.requiresText || '이전 사건') + ')이 부른 후속 사건입니다.'));
+    if (ev.endlessMin) sheet.appendChild(el('div', 'evChainNote', '끝없는 개척 ' + ev.endlessMin + '턴 이후에만 찾아오는 후반 사건입니다.'));
 
     const list = el('div', 'evChoices');
     const choices = C.eventChoices(st, ev);
@@ -1276,35 +1278,152 @@
     btns.appendChild(b); sheet.appendChild(btns);
   }
 
+  /* ================= 덱 보기 (v3.1) ================= */
+  let deckSort = 'default';
+
+  const cardCostOf = (card) => {
+    if (!card) return {};
+    return (card.type === 'building' ? C.BUILD[card.build].cost : card.cost) || {};
+  };
+  const costWeight = (id) => {
+    const c = cardCostOf(C.CARD[id]);
+    return (c.gold || 0) * 3 + (c.wood || 0) + (c.iron || 0) * 1.2;
+  };
+  const typeRank = (id) => {
+    const card = C.CARD[id];
+    if (!card) return 9;
+    if (card.type === 'building') {
+      const d = C.BUILD[card.build];
+      return d.kind === 'producer' ? 0 : d.kind === 'consumer' ? 1 : 2;
+    }
+    return id === 'd_junk' ? 4 : 3;
+  };
+  const sortDeck = (ids) => {
+    const arr = ids.slice();
+    if (deckSort === 'cost') {
+      arr.sort((a, b) => costWeight(a) - costWeight(b) || C.CARD[a].name.localeCompare(C.CARD[b].name, 'ko'));
+    } else if (deckSort === 'type') {
+      arr.sort((a, b) => typeRank(a) - typeRank(b) || C.CARD[a].name.localeCompare(C.CARD[b].name, 'ko'));
+    }
+    return arr;
+  };
+
   function openDeckSheet() {
     const st = C.st;
     if (!st) return;
     const root = openModal();
     const sheet = $('.sheet', root);
-    sheet.innerHTML = '<h2>덱 구성</h2><p class="sub">손패 ' + st.hand.length + '장 · 덱 ' + st.deck.length + '장 · 버린 카드 ' + st.discard.length + '장</p>';
-    const group = (title, ids, note) => {
-      if (!ids.length) return;
-      const head = el('div', 'deckHead');
-      head.innerHTML = title + ' <b>' + ids.length + '</b>' + (note ? ' · ' + note : '');
-      sheet.appendChild(head);
-      const wrap = el('div', 'deckList');
-      ids.forEach(id => {
-        const card = C.CARD[id];
-        if (!card) return;
-        const chip = el('div', 'deckChip');
-        chip.appendChild(imgEl(card.type === 'building' ? C.BUILD[card.build].sprite : (DECREE_ART[id] || 'k_supply')));
-        chip.appendChild(el('span', null, esc(card.name)));
-        wrap.appendChild(chip);
+    const paint = () => {
+      sheet.innerHTML = '<h2>덱 구성</h2>' +
+        '<p class="sub">손패 ' + st.hand.length + '장 · 덱 ' + st.deck.length + '장 · 버린 카드 ' + st.discard.length + '장</p>';
+      const sorts = [['default', '기본'], ['cost', '비용순'], ['type', '종류별']];
+      const row = el('div', 'deckSortRow');
+      sorts.forEach(s => {
+        const b = el('button', 'chipSort' + (deckSort === s[0] ? ' on' : ''), s[1]);
+        b.addEventListener('click', () => { deckSort = s[0]; A.sfx('click'); paint(); });
+        row.appendChild(b);
       });
-      sheet.appendChild(wrap);
+      sheet.appendChild(row);
+      sheet.appendChild(el('div', 'deckHint', deckSort === 'default'
+        ? '카드가 뽑히는 순서 그대로입니다. 카드를 누르면 자세히 볼 수 있어요.'
+        : deckSort === 'cost'
+          ? '값이 싼 카드부터 정렬했습니다 · 카드를 누르면 자세히 볼 수 있어요.'
+          : '생산 건물 → 소비 건물 → 칙령 순으로 묶었습니다 · 카드를 누르면 자세히 볼 수 있어요.'));
+
+      const group = (title, ids, note) => {
+        if (!ids.length) return;
+        const head = el('div', 'deckHead');
+        head.innerHTML = title + ' <b>' + ids.length + '</b>' + (note ? ' · ' + note : '');
+        sheet.appendChild(head);
+        const wrap = el('div', 'deckList');
+        sortDeck(ids).forEach(id => {
+          const card = C.CARD[id];
+          if (!card) return;
+          const isB = card.type === 'building';
+          const cost = cardCostOf(card);
+          const chip = el('button', 'deckChip');
+          chip.appendChild(imgEl(isB ? C.BUILD[card.build].sprite : (DECREE_ART[id] || 'k_supply')));
+          chip.appendChild(el('span', 'dcName', esc(card.name)));
+          if (cost.gold) { const cc = el('span', 'dcCost'); cc.appendChild(imgEl('i_gold')); cc.appendChild(document.createTextNode(cost.gold)); chip.appendChild(cc); }
+          chip.addEventListener('click', () => { A.sfx('click'); openCardSheet(id, openDeckSheet); });
+          wrap.appendChild(chip);
+        });
+        sheet.appendChild(wrap);
+      };
+      group('손패', st.hand, '이번 턴에 쓸 수 있는 카드');
+      group('덱', st.deck, deckSort === 'default' ? '위에서부터 뽑습니다' : '남은 카드');
+      group('버린 카드', st.discard, '덱이 비면 섞어서 다시 뽑아요');
+      const btns = el('div', 'sheetBtns');
+      const b = el('button', 'btn', '닫기');
+      b.addEventListener('click', () => { closeModal(); openMenu(); });
+      btns.appendChild(b); sheet.appendChild(btns);
     };
-    group('손패', st.hand, '이번 턴에 쓸 수 있는 카드');
-    group('덱', st.deck, '위에서부터 뽑습니다');
-    group('버린 카드', st.discard, '덱이 비면 섞어서 다시 뽑아요');
+    paint();
+  }
+
+  /* 카드 상세 미리보기 */
+  const RARITY_NAME = { common: '일반', rare: '희귀', epic: '영웅' };
+
+  function openCardSheet(id, back) {
+    const st = C.st;
+    const card = C.CARD[id];
+    if (!card) return;
+    const root = openModal();
+    const sheet = $('.sheet', root);
+    const isB = card.type === 'building';
+    const def = isB ? C.BUILD[card.build] : null;
+    sheet.innerHTML = '<h2>' + esc(card.name) + '</h2>';
+    const head = el('div', 'cardDetail');
+    const iconWrap = el('div', 'cdIcon');
+    iconWrap.appendChild(imgEl(isB ? def.sprite : (DECREE_ART[id] || 'k_supply')));
+    head.appendChild(iconWrap);
+    const info = el('div', 'cdInfo');
+    const kind = isB ? (def.kind === 'producer' ? '생산 건물' : def.kind === 'consumer' ? '소비 건물' : '왕성') : (id === 'd_junk' ? '부패한 장부' : '칙령');
+    const marks = [kind];
+    if (isB && def.unique) marks.push('고유');
+    info.appendChild(el('div', 'cdKind', marks.map(m => '<span class="ctag">' + esc(m) + '</span>').join(' ')));
+    const cost = cardCostOf(card);
+    const costEl = el('div', 'cdCostRow');
+    const costParts = [];
+    ['gold', 'wood', 'iron'].forEach(r => { if (cost[r]) costParts.push('<span class="cdc"><img src="' + assetUrl('i_' + r) + '">' + cost[r] + '</span>'); });
+    costEl.innerHTML = (costParts.length ? costParts.join('') : '<span class="cdc free">무료</span>') +
+      '<span class="cdRarity">' + esc(RARITY_NAME[card.rarity] || '일반') + '</span>';
+    info.appendChild(costEl);
+    head.appendChild(info);
+    sheet.appendChild(head);
+
+    const rows = [];
+    if (isB) {
+      sheet.appendChild(el('p', 'cdDesc', esc(def.desc)));
+      rows.push(['지형', def.terrain ? def.terrain.map(t => C.TERRAIN[t].name).join(' · ') : '모든 지형']);
+      if (def.needsRiver) rows.push(['조건', '강가에만']);
+      if (def.kind === 'producer') rows.push(['산출', RES_NAME[def.res] + ' +' + def.base + (def.terrainBonus ? ' (지형 보너스 +1)' : '')]);
+      if (def.kind === 'consumer') rows.push(['요구', RES_NAME[def.need] + ' 공급'], ['산출', SHORT_OUT[card.build] || '']);
+      if (def.tags && def.tags.length) rows.push(['계열', def.tags.map(t => C.TAGS[t].name).join(' · ')]);
+    } else {
+      sheet.appendChild(el('p', 'cdDesc', esc(card.text || '')));
+      if (card.target) rows.push(['대상', card.target === 'consumer' ? '소비 건물' : card.target === 'ruins' ? '빈 폐허' : card.target === 'river' ? '강' : '건물']);
+    }
+    if (st) {
+      const cnt = st.hand.filter(x => x === id).length + st.deck.filter(x => x === id).length + st.discard.filter(x => x === id).length;
+      rows.push(['이번 판', cnt + '장 보유']);
+    }
+    if (rows.length) {
+      const tbl = el('div', 'cdRows');
+      rows.forEach(r => tbl.appendChild(el('div', 'cdRow', '<b>' + esc(r[0]) + '</b><span>' + esc(r[1]) + '</span>')));
+      sheet.appendChild(tbl);
+    }
+
     const btns = el('div', 'sheetBtns');
-    const b = el('button', 'btn', '닫기');
-    b.addEventListener('click', () => { closeModal(); openMenu(); });
-    btns.appendChild(b); sheet.appendChild(btns);
+    if (back) {
+      const bb = el('button', 'btn ghost', '← 목록으로');
+      bb.addEventListener('click', () => { closeModal(); back(); });
+      btns.appendChild(bb);
+    }
+    const cb = el('button', 'btn', '닫기');
+    cb.addEventListener('click', () => { closeModal(); openMenu(); });
+    btns.appendChild(cb);
+    sheet.appendChild(btns);
   }
 
   function openRelicList() {
@@ -1399,7 +1518,7 @@
         C.EVENT.forEach(ev => {
           const seasonName = ev.seasons ? ev.seasons.map(i => C.SEASON[i].name).join('·') :
             (ev.season < 0 ? '어느 계절' : C.SEASON[ev.season].name);
-          const marks = [seasonName].concat(ev.chain ? ['연쇄'] : []).concat(ev.needsCrisis ? ['위기 연동'] : []);
+          const marks = [seasonName].concat(ev.chain ? ['연쇄'] : []).concat(ev.needsCrisis ? ['위기 연동'] : []).concat(ev.endlessMin ? ['무한 ' + ev.endlessMin + '턴+'] : []);
           const item = el('div', 'codexItem evCodex');
           item.appendChild(imgEl(ev.art, 'evThumb'));
           const ci = el('div', 'ci', '<div class="cn">' + esc(ev.name) + ' ' +
@@ -1578,7 +1697,7 @@
       '<p><b>6.</b> 모든 건물에는 상업·농업·신앙·군사·마도 계열이 있습니다. 같은 계열 3채면 <b>시너지 1단계</b>, 6채면 2단계가 켜집니다.</p>' +
       '<p><b>7.</b> 사건에서 고른 선택은 다음 계절의 <b>연쇄 사건</b>으로 이어지고, 계절 위기가 거셀 때만 열리는 선택지도 있습니다.</p>' +
       '<p><b>8.</b> 20턴 동안 명성 목표를 넘기면 왕관을 얻습니다. 완주한 왕국은 최고 기록에 남아 같은 시드로 다시 도전할 수 있습니다.</p>' +
-      '<p><b>9.</b> 왕관 이후에는 <b>끝없는 개척</b>을 이어 갈 수 있습니다. 20턴마다 계절 목표가 무거워지고 15턴마다 위기가 거세집니다. 메뉴의 «끝없는 개척 결산»으로 도달 턴을 기록에 남깁니다.</p>' +
+      '<p><b>9.</b> 왕관 이후에는 <b>끝없는 개척</b>을 이어 갈 수 있습니다. 21턴부터는 그곳에서만 나오는 <b>높은 계절 목표</b>(황금기·방어·대제국 조공 등)와 <b>후반 사건</b>이 찾아오고, 20턴마다 목표가, 12턴마다 위기가 거세집니다. 메뉴의 «끝없는 개척 결산»으로 도달 턴을 기록에 남깁니다.</p>' +
       '<p style="color:#8a6f42">왕성은 매 턴 금화 3과 명성 1을 냅니다. 식량이 모자라면 궁핍에 빠져 명성을 잃습니다.</p>' +
       '</div>';
     const btns = el('div', 'sheetBtns');

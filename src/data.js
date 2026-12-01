@@ -6,7 +6,7 @@ window.CAH = window.CAH || {};
 (function (C) {
   'use strict';
 
-  C.VERSION = '3.0.1';
+  C.VERSION = '3.1.0';
   C.RADIUS = 3;
 
   C.TERRAIN = {
@@ -503,6 +503,46 @@ window.CAH = window.CAH || {};
       ] }
   ]);
 
+  /* 끝없는 개척 전용 사건 (v3.1) — 21턴 이후 무한 개척에서만 등장한다.
+     후반의 불어난 왕국에도 선택의 무게가 남도록 비용과 보상의 폭을 크게 잡았다. */
+  C.EVENT = C.EVENT.concat([
+    { id: 'ev_endless_envoy', season: -1, art: 'e_endless_envoy', name: '대제국의 사절', endlessMin: 21,
+      text: '동쪽 대제국에서 온 사절이 두루마리를 펼칩니다. 조공의 액수가 적혀 있고, 뒤편에는 기병의 깃발이 줄지어 서 있습니다.',
+      choices: [
+        { label: '조공을 바치다', desc: '금화 -30 → 명성 +17, 방어 +2', cost: { gold: 30 }, fx: { prestige: 17, defense: 2 } },
+        { label: '협상으로 깎다', desc: '목재 -12, 철재 -8 → 명성 +7, 이번 계절 위기 -2', cost: { wood: 12, iron: 8 }, fx: { prestige: 7, crisisRelief: 2 } },
+        { label: '사절을 돌려보내다', desc: '금화 +12, 명성 -7, 이번 계절 위기 +1', fx: { res: { gold: 12 }, prestige: -7, crisisRelief: -1 } }
+      ] },
+    { id: 'ev_endless_mercenary', season: -1, art: 'e_endless_mercenary', name: '북방의 용병단', endlessMin: 31,
+      text: '북방의 용병단이 성문 앞에 진을 쳤습니다. 겨울을 날 곳과 금화를 주면 성벽을 지켜 주겠다고 합니다.',
+      choices: [
+        { label: '용병단을 고용하다', desc: '금화 -26 → 방어 +6', cost: { gold: 26 }, fx: { defense: 6 } },
+        { label: '정찰대만 들이다', desc: '목재 -8 → 방어 +2, 명성 +6', cost: { wood: 8 }, fx: { defense: 2, prestige: 6 } },
+        { label: '성문을 닫다', desc: '금화 +10, 명성 -5, 이번 계절 위기 +1', fx: { res: { gold: 10 }, prestige: -5, crisisRelief: -1 } }
+      ] },
+    { id: 'ev_endless_golden', season: -1, art: 'e_endless_golden', name: '황금기의 정점', endlessMin: 41,
+      text: '왕국의 시장이 넘치고 곳간이 터질 듯합니다. 광장에서 대축제를 열어 이 시대를 새기자는 청이 올라옵니다.',
+      choices: [
+        { label: '대축제를 열다', desc: '금화 -30 → 명성 +22', cost: { gold: 30 }, fx: { prestige: 22 } },
+        { label: '재투자하다', desc: '금화 -18 → 유물 1개, 명성 +4', cost: { gold: 18 }, fx: { relic: 'random', prestige: 4 } },
+        { label: '조용히 쌓아 두다', desc: '금화 +14, 명성 -2', fx: { res: { gold: 14 }, prestige: -2 } }
+      ] },
+    { id: 'ev_endless_wall', season: -1, art: 'e_endless_wall', name: '무너지는 옛 성벽', endlessMin: 61,
+      text: '왕국을 두르던 옛 성벽이 무너져 내렸습니다. 폐허로 남은 돌을 다시 쌓을지, 땅으로 돌릴지 결정해야 합니다.',
+      choices: [
+        { label: '성벽을 다시 쌓다', desc: '철재 -14, 금화 -10 → 방어 +4, 명성 +6, 위기 -1', cost: { iron: 14, gold: 10 }, fx: { defense: 4, prestige: 6, crisisRelief: 1 } },
+        { label: '폐허를 개간하다', desc: '금화 -16 → 폐허 3곳 개간, 명성 +5', cost: { gold: 16 }, fx: { reclaim: 3, prestige: 5 } },
+        { label: '돌을 팔아 넘기다', desc: '철재 +8, 금화 +12, 명성 -6', fx: { res: { iron: 8, gold: 12 }, prestige: -6 } }
+      ] },
+    { id: 'ev_endless_coronation', season: -1, art: 'e_endless_coronation', name: '대관식의 초대', endlessMin: 81,
+      text: '대제국의 새 황제가 대관식을 엽니다. 사절이 왕관을 들고 와, 참석하면 왕국의 이름이 오를 것이라 말합니다.',
+      choices: [
+        { label: '직접 참석하다', desc: '금화 -35 → 명성 +26, 방어 +1', cost: { gold: 35 }, fx: { prestige: 26, defense: 1 } },
+        { label: '사절만 보내다', desc: '금화 -12 → 명성 +9', cost: { gold: 12 }, fx: { prestige: 9 } },
+        { label: '초대를 거절하다', desc: '금화 +10, 명성 -8, 이번 계절 위기 +1', fx: { res: { gold: 10 }, prestige: -8, crisisRelief: -1 } }
+      ] }
+  ]);
+
   C.SYNERGY = [
     { id: 'commerce', name: '상업', icon: 'i_gold', at: [3, 6], text: '상업 3곳: 금화 +2/턴 · 6곳: 금화 +5/턴' },
     { id: 'agri', name: '농업', icon: 'i_grain', at: [3, 6], text: '농업 3곳: 식량 +2/턴 · 6곳: 식량 +4/턴' },
@@ -539,21 +579,21 @@ window.CAH = window.CAH || {};
     },
     mage: {
       name: '왕실마도사 셀린', short: '마도사', portrait: 'l_mage', relic: 'r_crystal',
-      shortDesc: '마탑 1.9배 · 천문대 1.45배',
+      shortDesc: '마탑 1.72배 · 천문대 1.4배',
       start: { gold: 34, wood: 9, iron: 7, grain: 6 },
-      perks: { buildMult: { mage: 1.9, observatory: 1.45 }, buildCost: { mage: { gold: -3 }, observatory: { gold: -3 }, chapel: { gold: -1 } } },
-      desc: '마탑 산출이 1.9배, 천문대 1.45배. 별의 수정으로 계절마다 자원을 보충합니다.',
+      perks: { buildMult: { mage: 1.72, observatory: 1.4 }, buildCost: { mage: { gold: -3 }, observatory: { gold: -3 }, chapel: { gold: -1 } } },
+      desc: '마탑 산출이 1.72배, 천문대 1.4배. 별의 수정으로 계절마다 자원을 보충합니다.',
       deck: ['c_mage', 'd_vision']
     },
     river: {
       name: '뱃사공 왕 로웬', short: '강의 왕', portrait: 'l_river', relic: 'r_compass',
-      start: { gold: 36, wood: 14, iron: 5, grain: 8 },
+      start: { gold: 40, wood: 15, iron: 5, grain: 8 },
       perks: {
-        buildMult: { shipyard: 2, trade: 1.4 }, gold: 3, riverFarm: 1,
+        buildMult: { shipyard: 2.2, trade: 1.4 }, gold: 5, riverFarm: 1, producerFlatBuild: { farm: 1 },
         buildCost: { shipyard: { gold: -4 }, aqueduct: { gold: -2 }, market: { wood: -1 } }
       },
-      shortDesc: '조선소 2배 · 강가 농장 +1',
-      desc: '조선소 산출 두 배, 강가 농장 +1. 목재 14를 들고 시작합니다.',
+      shortDesc: '조선소 2.2배 · 농장 +1 · 금화 +5/턴',
+      desc: '조선소 산출 2.2배, 농장 +1, 매 턴 금화 +5. 금화 40과 목재 15를 들고 시작합니다.',
       deck: ['c_shipyard', 'd_harbor']
     },
     warden: {
@@ -580,24 +620,24 @@ window.CAH = window.CAH || {};
     },
     alchemist: {
       name: '고대의 연금술사 에드란', short: '연금술사', portrait: 'l_alchemist', relic: 'r_grimoire',
-      start: { gold: 34, wood: 8, iron: 12, grain: 6 },
+      start: { gold: 36, wood: 8, iron: 14, grain: 6 },
       perks: {
-        iron: 2, gold: 2, producerFlatBuild: { mine: 1 }, buildMult: { smelter: 2.2, mage: 1.4 },
-        buildCost: { smelter: { gold: -3 }, mage: { gold: -2 }, quarry: { gold: -1 } }
+        iron: 3, gold: 4, producerFlatBuild: { mine: 2 }, buildMult: { smelter: 2.5, mage: 1.45, forge: 1.35 },
+        buildCost: { smelter: { gold: -3 }, mage: { gold: -2 }, quarry: { gold: -1 }, forge: { gold: -1 } }
       },
-      shortDesc: '제련소 2.2배 · 광산 +1 · 철재 +2/턴',
-      desc: '제련소 산출 2.2배, 광산 +1, 철재 +2/턴. 철재 12와 마도서를 들고 시작합니다.',
+      shortDesc: '제련소 2.5배 · 광산 +2 · 철재 +3/턴',
+      desc: '제련소 산출 2.5배, 대장간 1.35배, 광산 +2, 철재 +3/턴. 철재 14와 마도서를 들고 시작합니다.',
       deck: ['c_smelter', 'd_prospect']
     },
     bishop: {
       name: '대주교 아셀', short: '대주교', portrait: 'l_bishop', relic: 'r_censer',
       start: { gold: 32, wood: 9, iron: 6, grain: 10 },
       perks: {
-        grain: 2, buildMult: { chapel: 1.2, cathedral: 1.2, granary: 1.2 },
+        grain: 2, buildMult: { chapel: 1.15, cathedral: 1.1, granary: 1.2 },
         buildCost: { chapel: { gold: -2 }, cathedral: { gold: -2 }, library: { gold: -2 } }
       },
-      shortDesc: '예배당·대성당 1.2배 · 신앙 시너지 · 식량 +2/턴',
-      desc: '예배당·대성당 산출 1.2배, 매 턴 식량 +2. 유물 «향로»로 신앙 건물이 명성이 됩니다.',
+      shortDesc: '예배당 1.15배 · 대성당 1.1배 · 식량 +2/턴',
+      desc: '예배당 산출 1.15배·대성당 1.1배, 매 턴 식량 +2. 유물 «향로»로 신앙 건물이 명성이 됩니다.',
       deck: ['c_chapel', 'd_pilgrimage']
     }
   };
@@ -624,6 +664,22 @@ window.CAH = window.CAH || {};
     { kind: 'links', text: '공급망 %n개 잇기', base: 3, step: 2 }
   ];
 
+  /* 끝없는 개척 전용 목표 (21턴 이후). 판이 무르익으면 보드가 거의 차므로,
+     '쌓아 둔 것'과 '지금의 수입'을 재는 동적 목표(dyn)를 쓴다. 왕국이 클수록 요구도 커진다. */
+  C.ENDLESS_GOAL_POOL = [
+    { kind: 'prestigeGain', text: '이번 계절 명성 +%n', dyn: 'prestige', base: 28 },
+    { kind: 'gold', text: '대제국 조공 금화 %n', dyn: 'gold', base: 60 },
+    { kind: 'tier3', text: '황금기 %n곳', base: 5, step20: 2 },
+    { kind: 'tier2', text: '번영 이상 %n곳', dyn: 'tier2', base: 6 },
+    { kind: 'links', text: '공급망 %n개 잇기', dyn: 'links', base: 8 },
+    { kind: 'defense', text: '방어 %n', base: 5, step20: 2.5 }
+  ];
+  /* 동적 목표 배율 — 목표를 굴릴 때의 수입/보드에서 계산한다 */
+  C.ENDLESS_DYN = {
+    prestige: 4.5, gold: 14, tier2: 1, links: 1,
+    cap: { tier2: 14, links: 14 }
+  };
+
   /* 승천(난이도) */
   C.ASC = [
     { no: 0, name: '평화로운 개척', desc: '기본 규칙으로 왕국을 세웁니다.', goal: 0, crisis: 0, start: 0, junk: 0 },
@@ -632,8 +688,8 @@ window.CAH = window.CAH || {};
     { no: 3, name: '가난한 왕국', desc: '시작 자원 -20%, 목표 +45, 위기 +1.', goal: 45, crisis: 1, start: 10, junk: 0 },
     { no: 4, name: '부패한 장부', desc: '목표 +95, 위기 +1, 덱에 쓸모없는 장부 1장, 시작 자원 -8%.', goal: 95, crisis: 1, start: 8, junk: 1 },
     { no: 5, name: '몰락의 왕관', desc: '목표 +125, 위기 +2, 시작 자원 -14%, 장부 2장.', goal: 125, crisis: 2, start: 14, junk: 2 },
-    { no: 6, name: '가중 세금', desc: '목표 +140, 위기 +3, 장부 2장, 식량 유지비 +1.', goal: 140, crisis: 3, start: 14, junk: 2, upkeep: 1 },
-    { no: 7, name: '긴 겨울', desc: '목표 +155, 위기 +3, 장부 2장, 식량 유지비 +2.', goal: 155, crisis: 3, start: 16, junk: 2, upkeep: 2 },
+    { no: 6, name: '가중 세금', desc: '목표 +160, 위기 +3, 장부 2장, 식량 유지비 +1.', goal: 160, crisis: 3, start: 14, junk: 2, upkeep: 1 },
+    { no: 7, name: '긴 겨울', desc: '목표 +170, 위기 +3, 장부 2장, 식량 유지비 +2.', goal: 170, crisis: 3, start: 16, junk: 2, upkeep: 2 },
     { no: 8, name: '최후의 왕국', desc: '목표 +190, 위기 +3, 장부 3장, 식량 유지비 +2, 시작 자원 -27%.', goal: 190, crisis: 3, start: 22, junk: 3, upkeep: 2 }
   ];
 

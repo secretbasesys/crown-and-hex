@@ -140,10 +140,20 @@
     return (st.crisisRelief || 0) + (st.relics.indexOf('r_ring') >= 0 ? 1 : 0);
   };
 
-  /* 계절 위기 강도 (끝없는 개척에서는 15턴마다 +1) */
+  /* 계절 위기 강도 (끝없는 개척에서는 12턴마다 +1, 60턴 이후에는 10턴마다 +1 더) */
   C.endlessCrisisExtra = function (st) {
     if (!st || !st.endless) return 0;
-    return Math.floor(Math.max(0, (st.turn || 21) - 21) / 15);
+    const t = st.turn || 21;
+    const base = Math.floor(Math.max(0, t - 21) / 12);
+    const deep = Math.floor(Math.max(0, t - 61) / 10);
+    return base + deep;
+  };
+  /* 산적 피해 — 끝없는 개척 60턴 이후에는 방어로 완전히 지울 수 없다(최소 25%). */
+  C.banditLossOf = function (st, cs, relief, defense, thaw) {
+    const base = 3 + cs * 2;
+    let loss = Math.max(0, base - relief * 2 - defense * 2 - (thaw ? 3 : 0));
+    if (st && st.endless && (st.turn || 0) >= 61) loss = Math.max(Math.round(base * 0.25), loss);
+    return loss;
   };
   C.crisisStrength = function (st) {
     const asc = C.ASC[st.asc] || C.ASC[0];
@@ -404,7 +414,7 @@
       links: links, producers: producers, consumers: consumers,
       buildings: buildings, link2: link2, relief: relief,
       syn: tagCount, synTier: synTier, harbors: harborCount,
-      banditLoss: (crisis && crisis.id === 'bandit') ? Math.max(0, 3 + cs * 2 - relief * 2 - defense * 2 - (hasR('r_thaw') ? 3 : 0)) : 0,
+      banditLoss: (crisis && crisis.id === 'bandit') ? C.banditLossOf(st, cs, relief, defense, hasR('r_thaw')) : 0,
       plague: plague
     };
     st.eco = eco;

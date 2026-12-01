@@ -202,7 +202,7 @@ AI = r"""
   (opts.ascs || [0, 4, 5, 6, 7, 8]).forEach((asc, ai) => {
     for (let n = 0; n < (opts.n || 16); n++) {
       // 승천 단계 비교가 지도·지도자 운에 흔들리지 않도록 같은 시드·지도자 순서를 쓴다
-      res.push(play({ seed: 'bal5-' + n, leader: leaders[n % leaders.length], asc: asc }));
+      res.push(play({ seed: (opts.prefix || 'bal5-') + n, leader: leaders[n % leaders.length], asc: asc }));
     }
   });
   const byAsc = {};
@@ -242,7 +242,7 @@ if __name__ == '__main__':
         pg.evaluate("CAH.meta.tutorialDone=true; CAH.saveMeta();")
         n = int(sys.argv[1]) if len(sys.argv) > 1 else 16
         ascs = [int(x) for x in sys.argv[2].split(',')] if len(sys.argv) > 2 else [0, 4, 5, 6, 7, 8]
-        d = pg.evaluate(AI, {'n': n, 'ascs': ascs, 'leaderAsc': 0})
+        d = pg.evaluate(AI, {'n': n, 'ascs': ascs, 'leaderAsc': 0, 'prefix': os.environ.get('PREFIX', 'bal5-')})
         print(json.dumps(d['out'], ensure_ascii=False, indent=1))
         print(json.dumps(d['leaderOut'], ensure_ascii=False, indent=1))
         print('adoption/판', json.dumps(d['adopt'], ensure_ascii=False, indent=1))

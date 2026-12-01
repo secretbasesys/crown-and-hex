@@ -128,7 +128,8 @@ ICONS = ["i_grain", "i_wood", "i_iron", "i_gold", "i_prestige", "i_crest",
 EVENTS = ["e_caravan", "e_ruins", "e_migrants", "e_mercenary", "e_bandit", "e_wolf",
           "e_famine", "e_festival", "e_scribe", "e_plague",
           "e_seeds", "e_well", "e_harvest", "e_pilgrim", "e_frost", "e_oldking", "e_auction",
-          "e_bandit_again", "e_bandit_bounty", "e_caravan_second", "e_hungry_return", "e_drought_wanderers", "e_wolf_pack", "e_sanctum", "e_forge_fire", "e_smuggler"]
+          "e_bandit_again", "e_bandit_bounty", "e_caravan_second", "e_hungry_return", "e_drought_wanderers", "e_wolf_pack", "e_sanctum", "e_forge_fire", "e_smuggler",
+          "e_endless_envoy", "e_endless_mercenary", "e_endless_golden", "e_endless_wall", "e_endless_coronation"]
 TILES = ["t_meadow", "t_forest", "t_mountain", "t_river", "t_vein", "t_ruins"]
 SCENES = ["bg_title", "bg_ending"]
 DECREES = ["k_supply","k_route","k_patent","k_reclaim","k_festival","k_fate","k_relic","k_junk","k_demolish"]
