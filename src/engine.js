@@ -60,10 +60,11 @@
       relics: [L.relic],
       crisis: null, crisisPower: ascD.crisis, goal: null,
       seasonFirstUsed: false, famine: false, charge: 1,
+      bonus: { defense: 0, gold: 0 }, crisisRelief: 0, eventsSeen: [], pendingEvent: null,
       log: [], stats: {
         built: 1, cardsPlayed: 0, tier3Best: 0, tier2Best: 0, relics: 1,
         routes: 0, reclaimed: 0, peakPrestige: 0, famineCount: 0,
-        turnBuilds: 0, maxTurnBuilds: 0, seasons: 0, goalsMet: 0
+        turnBuilds: 0, maxTurnBuilds: 0, seasons: 0, goalsMet: 0, events: 0
       },
       phase: 'play', sel: null, target: null, preview: null,
       draft: null, pending: null, seasonResult: null, result: null,
@@ -109,6 +110,99 @@
   C.goalMet = function (st, goal) {
     goal = goal || st.goal;
     return C.goalValue(st, goal) >= goal.target;
+  };
+
+  /* ---------- 돌발 사건 ---------- */
+  C.eventDue = function (st) {
+    st = st || C.st;
+    return !!(st && st.turn % 5 === 3);
+  };
+
+  C.rollEvent = function (st) {
+    const season = Math.floor((st.turn - 1) / 5) % 4;
+    const seen = st.eventsSeen || [];
+    const pool = C.EVENT.filter(e => e.season === season || e.season === -1);
+    let fresh = pool.filter(e => seen.indexOf(e.id) < 0);
+    if (!fresh.length) { fresh = pool; st.eventsSeen = []; }
+    const rng = C.rng((st.seed ^ (st.turn * 6709 + 17)) >>> 0);
+    return { id: fresh[Math.floor(rng() * fresh.length)].id };
+  };
+
+  C.pendingEventDef = function (st) {
+    st = st || C.st;
+    if (!st || !st.pendingEvent) return null;
+    return C.EVENT.filter(e => e.id === st.pendingEvent.id)[0] || null;
+  };
+
+  C.eventCostOk = function (st, ch) {
+    return !ch.cost || C.canAfford(st, ch.cost);
+  };
+
+  C.applyFx = function (st, fx) {
+    const parts = [];
+    if (fx.res) {
+      ['gold', 'grain', 'wood', 'iron'].forEach(k => {
+        if (!fx.res[k]) return;
+        st.res[k] = Math.max(0, st.res[k] + fx.res[k]);
+      });
+    }
+    if (fx.prestige) st.prestige = Math.max(0, st.prestige + fx.prestige);
+    if (fx.defense) st.bonus.defense = (st.bonus.defense || 0) + fx.defense;
+    if (fx.crisisRelief) st.crisisRelief = (st.crisisRelief || 0) + fx.crisisRelief;
+    if (fx.reclaim) {
+      const ruins = Object.keys(st.board).filter(k => st.board[k].t === 'ruins' && !st.board[k].b);
+      for (let i = 0; i < fx.reclaim && i < ruins.length; i++) { st.board[ruins[i]].t = 'meadow'; st.stats.reclaimed++; }
+    }
+    if (fx.relic) {
+      let id = fx.relic;
+      if (id === 'random') {
+        const pool = Object.keys(C.RELIC).filter(r => st.relics.indexOf(r) < 0);
+        if (pool.length) {
+          const rng = C.rng((st.seed ^ (st.turn * 8101 + st.relics.length * 131)) >>> 0);
+          id = pool[Math.floor(rng() * pool.length)];
+        } else id = null;
+      }
+      if (id && st.relics.indexOf(id) < 0) { C.grantRelic(id); parts.push('유물 «' + C.RELIC[id].name + '»'); }
+    }
+    if (fx.card) {
+      const names = [];
+      fx.card.forEach(id => {
+        if (!C.CARD[id]) return;
+        if (st.hand.length < C.handSize(st)) st.hand.push(id);
+        else st.deck.push(id);
+        names.push(C.CARD[id].name);
+      });
+      if (names.length) parts.push('카드 ' + names.join('·'));
+    }
+    const num = (n) => (n > 0 ? '+' + n : '' + n);
+    if (fx.res) {
+      const NM = { gold: '금화', grain: '식량', wood: '목재', iron: '철재' };
+      ['gold', 'grain', 'wood', 'iron'].forEach(k => { if (fx.res[k]) parts.unshift(NM[k] + ' ' + num(fx.res[k])); });
+    }
+    if (fx.prestige) parts.unshift('명성 ' + num(fx.prestige));
+    if (fx.defense) parts.unshift('방어 ' + num(fx.defense));
+    if (fx.crisisRelief) parts.unshift('이번 계절 위기 ' + num(-fx.crisisRelief));
+    return parts.join(', ');
+  };
+
+  C.applyEventChoice = function (i) {
+    const st = C.st;
+    const def = C.pendingEventDef(st);
+    if (!def) return { ok: false };
+    const ch = def.choices[i];
+    if (!ch) return { ok: false };
+    if (ch.cost && !C.canAfford(st, ch.cost)) return { ok: false, reason: C.poorText(st, ch.cost) };
+    if (ch.cost) {
+      ['gold', 'wood', 'iron', 'grain'].forEach(k => { if (ch.cost[k]) st.res[k] -= ch.cost[k]; });
+    }
+    const msg = C.applyFx(st, ch.fx || {});
+    st.eventsSeen.push(def.id);
+    st.stats.events = (st.stats.events || 0) + 1;
+    C.log('«' + def.name + '» · ' + ch.label + (msg ? ' — ' + msg : ''), 'event');
+    st.pendingEvent = null;
+    C.evaluate(st);
+    C.openDraft('turn');
+    return { ok: true, msg: msg, name: def.name, label: ch.label };
   };
 
   /* ---------- 카드 ---------- */
@@ -557,6 +651,12 @@
       C.save();
       return { type: 'season', result: res };
     }
+    if (C.eventDue(st)) {
+      st.pendingEvent = C.rollEvent(st);
+      st.phase = 'event';
+      C.save();
+      return { type: 'event', event: C.pendingEventDef(st) };
+    }
     C.openDraft('turn');
     return { type: 'draft' };
   };
@@ -577,6 +677,7 @@
     st.seasonStartPrestige = st.prestige;
     st.seasonBuilds = 0;
     st.charge = 1;
+    st.crisisRelief = 0;
     if (st.relics.indexOf('r_map') >= 0) {
       const ruins = Object.keys(st.board).filter(k => st.board[k].t === 'ruins' && !st.board[k].b);
       if (ruins.length) { st.board[ruins[0]].t = 'meadow'; st.stats.reclaimed++; C.log('고지도가 폐허를 초원으로 이끌었습니다.', 'good'); }
@@ -757,6 +858,7 @@
     st.seasonStartPrestige = st.prestige;
     st.seasonBuilds = 0;
     st.charge = 1;
+    st.crisisRelief = 0;
     C.evaluate(st);
     C.save();
     return st;

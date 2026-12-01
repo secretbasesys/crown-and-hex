@@ -90,6 +90,18 @@ def save_tile(name, px=96, out=192, colors=32):
     return os.path.getsize(p)
 
 
+def save_event(name, px=80, out=240, colors=52):
+    img = Image.open(os.path.join(SRC, name + ".png")).convert("RGB")
+    iw, ih = img.size
+    s = min(iw, ih)
+    img = img.crop(((iw - s) // 2, (ih - s) // 2, (iw - s) // 2 + s, (ih - s) // 2 + s)).resize((px, px), Image.LANCZOS)
+    q = img.quantize(colors=colors, method=Image.MEDIANCUT, dither=Image.NONE).convert("RGB")
+    q = q.resize((out, out), Image.NEAREST)
+    p = os.path.join(DST, name + ".webp")
+    q.save(p, "WEBP", quality=86, method=6)
+    return os.path.getsize(p)
+
+
 def save_scene(name, w=1280, h=720, q=80):
     img = Image.open(os.path.join(SRC, name + ".png")).convert("RGB")
     iw, ih = img.size
@@ -108,10 +120,13 @@ def save_scene(name, w=1280, h=720, q=80):
 
 
 BUILDINGS = ["b_capital", "b_farm", "b_lumber", "b_mine", "b_village", "b_forge", "b_market", "b_keep",
-             "b_mage", "b_chapel", "b_granary", "b_windmill", "b_quarry", "b_trade", "b_watch", "b_observatory"]
-LEADERS = ["l_pioneer", "l_merchant", "l_smith", "l_mage"]
-ICONS = ["i_grain", "i_wood", "i_iron", "i_gold", "i_prestige",
+             "b_mage", "b_chapel", "b_granary", "b_windmill", "b_quarry", "b_trade", "b_watch", "b_observatory",
+             "b_aqueduct", "b_shipyard", "b_library", "b_guild"]
+LEADERS = ["l_pioneer", "l_merchant", "l_smith", "l_mage", "l_river"]
+ICONS = ["i_grain", "i_wood", "i_iron", "i_gold", "i_prestige", "i_crest",
          "s_spring", "s_summer", "s_autumn", "s_winter"]
+EVENTS = ["e_caravan", "e_ruins", "e_migrants", "e_mercenary", "e_bandit", "e_wolf",
+          "e_famine", "e_festival", "e_scribe", "e_plague"]
 TILES = ["t_meadow", "t_forest", "t_mountain", "t_river", "t_vein", "t_ruins"]
 SCENES = ["bg_title", "bg_ending"]
 DECREES = ["k_supply","k_route","k_patent","k_reclaim","k_festival","k_fate","k_relic","k_junk","k_demolish"]
@@ -119,11 +134,13 @@ RELICS = ["r_crown", "r_banner", "r_seal", "r_anvil", "r_crystal", "r_scales", "
           "r_hourglass", "r_ring", "r_quill", "r_lantern", "r_key", "r_feather", "r_orb", "r_hammer",
           "r_bell", "r_map", "r_coin", "r_acorn"]
 
-names = sys.argv[1:] or (BUILDINGS + LEADERS + ICONS + TILES + SCENES + RELICS + DECREES)
+names = sys.argv[1:] or (BUILDINGS + LEADERS + ICONS + TILES + SCENES + RELICS + DECREES + EVENTS)
 for n in names:
     if not os.path.exists(os.path.join(SRC, n + ".png")):
         print("MISSING", n); continue
-    if n in BUILDINGS:
+    if n in EVENTS:
+        sz = save_event(n)
+    elif n in BUILDINGS:
         sz = save_sprite(n)
     elif n in LEADERS:
         sz = save_sprite(n, px=144, out=432, colors=56, pad=0.99)

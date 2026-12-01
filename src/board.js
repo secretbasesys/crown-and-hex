@@ -136,10 +136,13 @@
   };
 
   /* ---------- 비용 계산 ---------- */
+  C.crisisRelief = function (st) {
+    return (st.crisisRelief || 0) + (st.relics.indexOf('r_ring') >= 0 ? 1 : 0);
+  };
+
   C.crisisStrength = function (st) {
     const asc = C.ASC[st.asc] || C.ASC[0];
-    const reduce = st.relics.indexOf('r_ring') >= 0 ? 1 : 0;
-    return Math.max(0, asc.crisis - reduce);
+    return Math.max(0, asc.crisis + (st.crisisPower || 0) - C.crisisRelief(st));
   };
 
   C.costOf = function (st, type, hex) {
@@ -209,10 +212,12 @@
       if (hx.t === 'forest') forests++;
       defense += (C.BUILD[t].defense || 0);
     });
+    defense += (st.bonus && st.bonus.defense) || 0;
     if (hasR('r_hammer')) defense += 2;
 
     const link2 = hasR('r_seal') || tradePost;
-    const cs = C.crisisStrength(st);
+    const cs = (C.ASC[st.asc] || C.ASC[0]).crisis;
+    const relief = C.crisisRelief(st);
     const crisis = st.crisis;
 
     keys.forEach(k => {
@@ -233,7 +238,7 @@
         }
         if (hasR('r_compass')) amt += 1;
         if (leader.perks.producerFlatBuild && leader.perks.producerFlatBuild[t]) amt += leader.perks.producerFlatBuild[t];
-        if (crisis && crisis.id === 'drought' && (t === 'farm' || t === 'windmill') && hx.t !== 'river') amt -= (1 + (cs >= 2 ? 1 : 0));
+        if (crisis && crisis.id === 'drought' && (t === 'farm' || t === 'windmill') && hx.t !== 'river') amt -= Math.max(0, (1 + (cs >= 2 ? 1 : 0)) - relief);
         if (hasR('r_acorn') && def.res === 'wood') amt += Math.floor(forests / 2);
         producers.push({ key: k, t: t, res: def.res, amount: Math.max(0, amt) });
       } else if (def.kind === 'consumer') {
@@ -259,10 +264,9 @@
     let prestige = 1; // 수도
     inc.gold += 3;
     let plague = 0;
-    if (crisis && crisis.id === 'plague') plague = Math.min(0.85, 0.25 + 0.1 * cs - 0.1 * chapels);
-    if (hasR('r_anvil') || leader.perks.buildMult) { /* 아래에서 처리 */ }
+    if (crisis && crisis.id === 'plague') plague = Math.min(0.85, Math.max(0, 0.25 + 0.1 * cs - 0.1 * chapels - 0.12 * relief));
     const flat = hasR('r_lantern') ? 2 : 0;
-    inc.gold += flat + (leader.perks.gold || 0);
+    inc.gold += flat + (leader.perks.gold || 0) + ((st.bonus && st.bonus.gold) || 0);
     if (hasR('r_crown')) prestige += 1;
 
     consumers.forEach(c => {
@@ -283,14 +287,14 @@
     });
 
     let upkeep = Math.max(0, Math.ceil(buildings / 2) - granaries) + (hasR('r_lantern') ? 0 : 0);
-    if (crisis && crisis.id === 'frost') upkeep += Math.max(0, 2 + cs - granaries);
+    if (crisis && crisis.id === 'frost') upkeep += Math.max(0, 2 + cs - granaries - relief);
     upkeep = Math.max(0, upkeep);
 
     const eco = {
       inc: inc, prestige: prestige, upkeep: upkeep, defense: defense,
       links: links, producers: producers, consumers: consumers,
-      buildings: buildings, link2: link2,
-      banditLoss: (crisis && crisis.id === 'bandit') ? Math.max(0, 3 + cs * 2 - defense * 2) : 0,
+      buildings: buildings, link2: link2, relief: relief,
+      banditLoss: (crisis && crisis.id === 'bandit') ? Math.max(0, 3 + cs * 2 - relief * 2 - defense * 2) : 0,
       plague: plague
     };
     st.eco = eco;

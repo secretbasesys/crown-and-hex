@@ -6,7 +6,7 @@ window.CAH = window.CAH || {};
 (function (C) {
   'use strict';
 
-  C.VERSION = '1.5.2';
+  C.VERSION = '1.6.0';
   C.RADIUS = 3;
 
   C.TERRAIN = {
@@ -187,6 +187,132 @@ window.CAH = window.CAH || {};
     r_coin:      { name: '고대 주화', icon: 'r_coin', rarity: 'common', text: '즉시 금화 +25.', fx: { onGet: { gold: 25 } } },
     r_acorn:     { name: '도토리', icon: 'r_acorn', rarity: 'common', text: '숲 두 곳마다 목재 +1.', fx: { perTerrain: { forest: { wood: 0.5 } } } }
   };
+
+  /* 왕국 계절 사건 */
+  C.EVENT = [
+    /* 봄 */
+    { id: 'ev_caravan', season: -1, art: 'e_caravan', name: '상단의 마차 행렬',
+      text: '먼 남쪽에서 온 상단이 왕국 앞에 마차를 세웠습니다. 값비싼 물건을 가득 싣고 있습니다.',
+      choices: [
+        { label: '교역 협약', desc: '금화 -10 → 목재 +10, 철재 +6', cost: { gold: 10 }, fx: { res: { wood: 10, iron: 6 } } },
+        { label: '통행세 징수', desc: '금화 +14, 명성 -3', fx: { res: { gold: 14 }, prestige: -3 } },
+        { label: '호의를 베풀다', desc: '금화 -5 → 명성 +7', cost: { gold: 5 }, fx: { prestige: 7 } }
+      ] },
+    { id: 'ev_ruins', season: 0, art: 'e_ruins', name: '폐허의 봉인',
+      text: '폐허 아래에서 오래된 석실이 드러났습니다. 봉인된 문틈으로 차가운 바람이 새어 나옵니다.',
+      choices: [
+        { label: '발굴대 파견', desc: '금화 -14, 철재 +4 → 유물 1개', cost: { gold: 14 }, fx: { res: { iron: 4 }, relic: 'random' } },
+        { label: '석재 회수', desc: '철재 +9, 목재 +4', fx: { res: { iron: 9, wood: 4 } } },
+        { label: '봉인 유지', desc: '명성 +6', fx: { prestige: 6 } }
+      ] },
+    { id: 'ev_migrants', season: 0, art: 'e_migrants', name: '이주민 행렬',
+      text: '흉년을 피해 온 이주민들이 성문 앞에 모였습니다. 아이들의 손에는 보따리 하나씩뿐입니다.',
+      choices: [
+        { label: '성문을 열다', desc: '식량 -6 → 마을 카드 1장, 명성 +7', cost: { grain: 6 }, fx: { card: ['c_village'], prestige: 7 } },
+        { label: '정착금 지급', desc: '금화 -12 → 명성 +10', cost: { gold: 12 }, fx: { prestige: 10 } },
+        { label: '국경 폐쇄', desc: '금화 +8, 명성 -3', fx: { res: { gold: 8 }, prestige: -3 } }
+      ] },
+    { id: 'ev_seeds', season: 0, art: 'e_scribe', name: '씨앗 장수',
+      text: '봄비를 맞고 온 씨앗 장수가 새 품종을 권합니다. 흉작을 견디는 품종이라고 합니다.',
+      choices: [
+        { label: '씨앗 구입', desc: '금화 -8 → 식량 +10, 농장 카드 1장', cost: { gold: 8 }, fx: { res: { grain: 10 }, card: ['c_farm'] } },
+        { label: '품평회 개최', desc: '금화 -5 → 명성 +6', cost: { gold: 5 }, fx: { prestige: 6 } },
+        { label: '그냥 보내다', desc: '식량 +4', fx: { res: { grain: 4 } } }
+      ] },
+    /* 여름 */
+    { id: 'ev_bandit', season: 1, art: 'e_bandit', name: '산적 두목의 요구',
+      text: '산적 두목이 다섯 명을 데리고 길목에 섰습니다. 통행세를 내지 않으면 마차를 태우겠다고 합니다.',
+      choices: [
+        { label: '통행세 지불', desc: '금화 -14 → 이번 계절 산적 위기 -2', cost: { gold: 14 }, fx: { crisisRelief: 2 } },
+        { label: '토벌대 파견', desc: '금화 -8, 철재 -3 → 명성 +10, 방어 +1', cost: { gold: 8, iron: 3 }, fx: { prestige: 10, defense: 1 } },
+        { label: '길을 돌린다', desc: '금화 +2, 명성 -3', fx: { res: { gold: 2 }, prestige: -3 } }
+      ] },
+    { id: 'ev_merc', season: 1, art: 'e_mercenary', name: '용병단의 계약',
+      text: '창을 든 용병들이 계약을 제안합니다. 겨울이 오기 전에 성벽을 지켜 주겠다고 합니다.',
+      choices: [
+        { label: '일 년 계약', desc: '금화 -22 → 방어 +3', cost: { gold: 22 }, fx: { defense: 3 } },
+        { label: '한 계절만', desc: '금화 -9 → 이번 계절 위기 -2', cost: { gold: 9 }, fx: { crisisRelief: 2 } },
+        { label: '정중히 거절', desc: '명성 +3', fx: { prestige: 3 } }
+      ] },
+    { id: 'ev_festival', season: 1, art: 'e_festival', name: '하지 축제',
+      text: '마을 사람들이 축제를 열자고 합니다. 곳간을 열면 밤새 노래가 그치지 않을 것입니다.',
+      choices: [
+        { label: '성대한 잔치', desc: '금화 -12, 식량 -4 → 명성 +15', cost: { gold: 12, grain: 4 }, fx: { prestige: 15 } },
+        { label: '검소한 모임', desc: '금화 +4, 명성 +5', fx: { res: { gold: 4 }, prestige: 5 } }
+      ] },
+    { id: 'ev_well', season: 1, art: 'e_famine', name: '우물 파기',
+      text: '해가 내리쬐는 들판에서 우물을 파자는 청이 올라왔습니다. 물길만 있으면 여름을 견딥니다.',
+      choices: [
+        { label: '우물 공사', desc: '금화 -10, 목재 -4 → 식량 +10, 위기 -1', cost: { gold: 10, wood: 4 }, fx: { res: { grain: 10 }, crisisRelief: 1 } },
+        { label: '강물 끌어오기', desc: '목재 -6 → 식량 +6', cost: { wood: 6 }, fx: { res: { grain: 6 } } },
+        { label: '비를 기다린다', desc: '명성 +2', fx: { prestige: 2 } }
+      ] },
+    /* 가을 */
+    { id: 'ev_scribe', season: 2, art: 'e_scribe', name: '고서 상인',
+      text: '낡은 책 냄새를 풍기는 상인이 마차를 세웠습니다. 왕국의 옛 기록이 실려 있다고 합니다.',
+      choices: [
+        { label: '고서 구입', desc: '금화 -16 → 별빛 예언 · 유물 감정 카드', cost: { gold: 16 }, fx: { card: ['d_vision', 'd_reliquary'] } },
+        { label: '필사 의뢰', desc: '금화 -6 → 재무 감사 카드', cost: { gold: 6 }, fx: { card: ['d_audit'] } },
+        { label: '돌려보낸다', desc: '금화 +2, 명성 +1', fx: { res: { gold: 2 }, prestige: 1 } }
+      ] },
+    { id: 'ev_harvest', season: 2, art: 'e_festival', name: '추수 축제',
+      text: '첫 수확이 곳간에 쌓였습니다. 마을마다 풍년을 자축할 준비가 한창입니다.',
+      choices: [
+        { label: '큰 잔치', desc: '금화 -10 → 명성 +12, 식량 +6', cost: { gold: 10 }, fx: { prestige: 12, res: { grain: 6 } } },
+        { label: '곳간 정리', desc: '금화 +10, 식량 +3', fx: { res: { gold: 10, grain: 3 } } }
+      ] },
+    { id: 'ev_plague', season: 2, art: 'e_plague', name: '역병 의사',
+      text: '가을 안개와 함께 열병이 돌기 시작했습니다. 약초를 아는 의사가 왕국을 찾아왔습니다.',
+      choices: [
+        { label: '의사 고용', desc: '금화 -15 → 이번 계절 위기 -2, 명성 +4', cost: { gold: 15 }, fx: { crisisRelief: 2, prestige: 4 } },
+        { label: '격리령', desc: '금화 +5, 명성 -2', fx: { res: { gold: 5 }, prestige: -2 } },
+        { label: '예배당 기도', desc: '명성 +5', fx: { prestige: 5 } }
+      ] },
+    { id: 'ev_pilgrim', season: 2, art: 'e_migrants', name: '순례자의 무리',
+      text: '지팡이를 짚은 순례자들이 성지로 가는 길에 왕국에 머물렀습니다. 하룻밤 쉴 곳을 청합니다.',
+      choices: [
+        { label: '성전 후원', desc: '금화 -12 → 명성 +11', cost: { gold: 12 }, fx: { prestige: 11 } },
+        { label: '여관 개방', desc: '식량 -6 → 금화 +11', cost: { grain: 6 }, fx: { res: { gold: 11 } } },
+        { label: '길을 안내', desc: '명성 +3', fx: { prestige: 3 } }
+      ] },
+    /* 겨울 */
+    { id: 'ev_famine', season: 3, art: 'e_famine', name: '굶주린 마을',
+      text: '외곽 마을에서 식량이 떨어졌습니다. 사람들이 성문 앞에서 하루를 기다리고 있습니다.',
+      choices: [
+        { label: '곳간을 열다', desc: '식량 -10 → 명성 +12', cost: { grain: 10 }, fx: { prestige: 12 } },
+        { label: '세금 감면', desc: '금화 -9 → 명성 +7', cost: { gold: 9 }, fx: { prestige: 7 } },
+        { label: '외면하다', desc: '금화 +9, 명성 -4', fx: { res: { gold: 9 }, prestige: -4 } }
+      ] },
+    { id: 'ev_wolves', season: 3, art: 'e_wolf', name: '설원의 늑대',
+      text: '눈보라가 그친 자리에 늑대 무리가 나타났습니다. 가축과 식량 창고가 위험합니다.',
+      choices: [
+        { label: '사냥대 편성', desc: '금화 -6 → 식량 +8, 철재 +4, 명성 +4', cost: { gold: 6 }, fx: { res: { grain: 8, iron: 4 }, prestige: 4 } },
+        { label: '울타리 보강', desc: '목재 -7 → 방어 +2', cost: { wood: 7 }, fx: { defense: 2 } },
+        { label: '모른 척한다', desc: '식량 -5', fx: { res: { grain: -5 } } }
+      ] },
+    { id: 'ev_frost', season: 3, art: 'e_wolf', name: '땔감 비축',
+      text: '한파가 곧 닥친다고 합니다. 땔감을 사 둘지, 숲에 직접 들어갈지 정해야 합니다.',
+      choices: [
+        { label: '땔감 구입', desc: '금화 -10 → 이번 계절 위기 -2', cost: { gold: 10 }, fx: { crisisRelief: 2 } },
+        { label: '직접 벌목', desc: '식량 -4 → 목재 +9', cost: { grain: 4 }, fx: { res: { wood: 9 } } },
+        { label: '버티기', desc: '식량 +3, 명성 -1', fx: { res: { grain: 3 }, prestige: -1 } }
+      ] },
+    /* 계절 공통 */
+    { id: 'ev_oldking', season: -1, art: 'e_ruins', name: '옛 왕의 유언',
+      text: '늙은 병사가 옛 왕의 유언이 적힌 돌판을 가져왔습니다. 무엇을 새겨야 할지 묻습니다.',
+      choices: [
+        { label: '수비를 새기다', desc: '방어 +2', fx: { defense: 2 } },
+        { label: '번영을 새기다', desc: '금화 +10, 명성 +2', fx: { res: { gold: 10 }, prestige: 2 } },
+        { label: '신앙을 새기다', desc: '명성 +7', fx: { prestige: 7 } }
+      ] },
+    { id: 'ev_auction', season: -1, art: 'e_caravan', name: '유물 경매',
+      text: '떠돌이 경매인이 왕관 조각을 내놓았습니다. 값은 만만치 않지만 진품임이 분명합니다.',
+      choices: [
+        { label: '유물 낙찰', desc: '금화 -20 → 유물 1개, 명성 +4', cost: { gold: 20 }, fx: { relic: 'random', prestige: 4 } },
+        { label: '값을 깎다', desc: '금화 +6', fx: { res: { gold: 6 } } },
+        { label: '거래를 접다', desc: '명성 +2', fx: { prestige: 2 } }
+      ] }
+  ];
 
   /* 지도자 */
   C.LEADER = {

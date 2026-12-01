@@ -56,6 +56,29 @@ JS = r"""
       }
       C.endTurn();
       C.afterResolve();
+      if (st.phase === 'event') {
+        const ev = C.pendingEventDef(st);
+        const score = (ch) => {
+          let v = 0;
+          const fx = ch.fx || {};
+          if (fx.res) v += (fx.res.gold || 0) * 1 + (fx.res.grain || 0) * 0.7 + (fx.res.wood || 0) * 0.6 + (fx.res.iron || 0) * 0.8;
+          if (fx.prestige) v += fx.prestige * 3.2;
+          if (fx.crisisRelief) v += fx.crisisRelief * 2;
+          if (fx.defense) v += fx.defense * 2.5;
+          if (fx.relic) v += 12;
+          if (fx.card) v += fx.card.length * 2.5;
+          if (ch.cost) v -= (ch.cost.gold || 0) * 1 + (ch.cost.grain || 0) * 0.7 + (ch.cost.wood || 0) * 0.6 + (ch.cost.iron || 0) * 0.8;
+          return v;
+        };
+        let pick = -1, bestV = -1e9;
+        ev.choices.forEach((ch, i) => {
+          if (!C.eventCostOk(st, ch)) return;
+          const v = score(ch);
+          if (v > bestV) { bestV = v; pick = i; }
+        });
+        if (pick < 0) pick = ev.choices.length - 1;
+        C.applyEventChoice(pick);
+      }
       if (st.phase === 'season') C.closeSeason();
       if (st.phase === 'over' || st.finished) break;
       if (st.phase === 'draft' && st.draft) {

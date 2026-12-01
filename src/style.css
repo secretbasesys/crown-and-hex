@@ -329,6 +329,46 @@ html, body {
 .endBtn { flex: 1; min-height: 46px; font-size: 15px; }
 #btn-cancel { flex: 0 0 auto; }
 
+/* ---------------- 돌발 사건 ---------------- */
+.evHead { display: flex; gap: 11px; align-items: center; margin-bottom: 10px; }
+.evHead .evArt {
+  width: 92px; height: 92px; flex: 0 0 92px; object-fit: cover; object-position: center 42%;
+  image-rendering: pixelated; border: 2px solid #241809; background: #1d2c20;
+  box-shadow: 0 3px 0 rgba(0,0,0,.2);
+}
+.evHead .evHeadText { flex: 1; min-width: 0; }
+.evHead .evHeadText h2 { margin: 0; font-size: 19px; color: #2a1d10; line-height: 1.15; }
+.evKicker { display: flex; align-items: center; gap: 5px; font-size: 9.5px; letter-spacing: .14em; color: #8a6f42; margin-bottom: 3px; }
+.evKicker img { width: 15px; height: 15px; image-rendering: pixelated; }
+.evTurn { font-size: 9.5px; color: #8a6f42; margin-top: 3px; }
+.evText { margin: 0 0 12px; font-size: 12px; line-height: 1.6; color: #4a3a20; }
+.evChoices { display: flex; flex-direction: column; gap: 7px; }
+.evChoice {
+  display: flex; align-items: flex-start; gap: 9px; text-align: left; width: 100%;
+  background: linear-gradient(180deg, #fff8e6, #e9d8b4); border: 2px solid #8a7448;
+  color: #2a1d10; padding: 9px 10px; cursor: pointer; font: inherit;
+  clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+}
+.evChoice:active { transform: translateY(2px); }
+.evChoice .evIdx {
+  flex: 0 0 20px; height: 20px; display: grid; place-items: center;
+  background: #3a2a14; color: #ffe4a8; font-size: 11px; font-weight: 900;
+}
+.evChoice .evBody { flex: 1; min-width: 0; }
+.evChoice .evLabel { font-size: 13px; font-weight: 900; line-height: 1.2; }
+.evChoice .evDesc { font-size: 10.5px; color: #5d4a2c; line-height: 1.4; margin-top: 2px; }
+.evChoice .evWarn { font-size: 10px; color: #a3352a; margin-top: 3px; font-weight: 800; }
+.evChoice.broke { filter: saturate(.55) brightness(.94); border-color: #b08272; }
+.evChoice.broke .evLabel { color: #7a4a3c; }
+.evFoot { font-size: 9.5px; color: #8a6f42; text-align: center; margin-top: 10px; }
+.evCodex .evThumb { width: 56px; height: 56px; object-fit: cover; image-rendering: pixelated; border: 1px solid #6b5a38; }
+.evCodex { align-items: flex-start; }
+.codexItem .ctag { font-size: 9px; background: #3a2a14; color: #ffe4a8; padding: 1px 5px; font-weight: 700; vertical-align: middle; }
+.evChoicesMini { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; }
+.evMini { font-size: 9.5px; color: #57452a; line-height: 1.35; }
+.evMini b { color: #3a2a14; }
+.logItem.event span.x { color: #e8c97a; }
+
 /* ---------------- 토스트·플로터 ---------------- */
 .toastWrap {
   position: fixed; left: 50%; bottom: calc(198px + env(safe-area-inset-bottom));

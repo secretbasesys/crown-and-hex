@@ -232,6 +232,7 @@
     renderAll();
     if (!C.meta.tutorialDone) openTutorial();
     else if (C.st.phase === 'draft') openDraftModal();
+    else if (C.st.phase === 'event') openEventModal();
     else if (C.st.phase === 'season') openSeasonModal(C.st.seasonResult);
     else if (C.st.phase === 'over') openResultModal();
   }
@@ -295,7 +296,7 @@
     $('#crisisMiniName').textContent = st.crisis ? st.crisis.name : '-';
     $('#crisisName').textContent = st.crisis ? st.crisis.name : '-';
     $('#crisisText').textContent = st.crisis ? st.crisis.text : '';
-    $('#crisisCounter').textContent = st.crisis ? ('대비: ' + st.crisis.counter) : '';
+    $('#crisisCounter').textContent = st.crisis ? ('대비: ' + st.crisis.counter + (eco.relief ? ' · 완화 -' + eco.relief : '')) : '';
 
     /* 유물 */
     const rl = $('#relicList'); rl.innerHTML = '';
@@ -341,6 +342,7 @@
       ' (유지 ' + (eco.upkeep > 0 ? '-' + eco.upkeep : '0') + ')';
     if (st.crisis) {
       $('#mobileCrisis').innerHTML = '<b>' + esc(st.crisis.name) + '</b> ' + esc(st.crisis.text) +
+        (eco.relief ? ' <span class="ct">완화 -' + eco.relief + '</span>' : '') +
         ' <span class="ct">대비: ' + esc(st.crisis.counter) + '</span>';
     }
     const ml = $('#mobileLog'); ml.innerHTML = '';
@@ -354,8 +356,8 @@
     const endBtn = $('#btn-end');
     endBtn.disabled = st.phase !== 'play';
     endBtn.textContent = st.phase === 'play'
-      ? ('턴 종료' + (st.buildsThisTurn < C.BUILD_LIMIT ? ' · 건설 ' + st.buildsThisTurn + '/' + C.BUILD_LIMIT : ''))
-      : (st.phase === 'draft' ? '보상 선택 중' : st.phase === 'season' ? '계절 정산' : '정산 중');
+      ? ('턴 종료' + (st.turn % 5 === 3 ? ' · 돌발 사건' : (st.buildsThisTurn < C.BUILD_LIMIT ? ' · 건설 ' + st.buildsThisTurn + '/' + C.BUILD_LIMIT : '')))
+      : (st.phase === 'draft' ? '보상 선택 중' : st.phase === 'event' ? '사건 선택 중' : st.phase === 'season' ? '계절 정산' : '정산 중');
 
     $('#btn-cancel').classList.toggle('hidden', !(st.sel || st.target));
     updatePreviewBar();
@@ -586,6 +588,7 @@
     const step = C.afterResolve();
     renderAll();
     if (step.type === 'season') openSeasonModal(step.result);
+    else if (step.type === 'event') openEventModal();
     else openDraftModal();
     busy = false;
   }
@@ -723,6 +726,51 @@
     sheet.appendChild(btns);
   }
 
+  /* ================= 돌발 사건 ================= */
+  function openEventModal() {
+    const st = C.st;
+    const ev = C.pendingEventDef(st);
+    if (!ev) { C.openDraft('turn'); openDraftModal(); return; }
+    const season = C.SEASON[Math.floor((st.turn - 1) / 5) % 4];
+    const root = openModal();
+    root.classList.add('evModal');
+    const sheet = $('.sheet', root);
+    sheet.innerHTML = '';
+
+    const head = el('div', 'evHead');
+    head.appendChild(imgEl(ev.art, 'evArt'));
+    const hd = el('div', 'evHeadText');
+    hd.innerHTML = '<div class="evKicker"><img src="' + assetUrl(season.icon) + '">' + esc(season.name) + ' · 왕국 사건</div>' +
+      '<h2>' + esc(ev.name) + '</h2>' +
+      '<div class="evTurn">' + st.turn + '턴</div>';
+    head.appendChild(hd);
+    sheet.appendChild(head);
+
+    sheet.appendChild(el('p', 'evText', esc(ev.text)));
+
+    const list = el('div', 'evChoices');
+    ev.choices.forEach((ch, i) => {
+      const ok = C.eventCostOk(st, ch);
+      const b = el('button', 'evChoice' + (ok ? '' : ' broke'));
+      b.innerHTML = '<div class="evIdx">' + (i + 1) + '</div>' +
+        '<div class="evBody"><div class="evLabel">' + esc(ch.label) + '</div>' +
+        '<div class="evDesc">' + esc(ch.desc) + '</div>' +
+        (ok ? '' : '<div class="evWarn">' + esc(C.poorText(st, ch.cost)) + '</div>') + '</div>';
+      b.addEventListener('click', () => {
+        const r = C.applyEventChoice(i);
+        if (!r.ok) { A.sfx('error'); toast(r.reason || '고를 수 없습니다', 'bad'); return; }
+        A.sfx('reward');
+        closeModal();
+        renderAll();
+        toast(ev.name + ' · ' + ch.label + (r.msg ? ' — ' + r.msg : ''), 'good');
+        openDraftModal();
+      });
+      list.appendChild(b);
+    });
+    sheet.appendChild(list);
+    sheet.appendChild(el('div', 'evFoot', '선택을 마치면 이번 턴의 보상을 고릅니다.'));
+  }
+
   /* ================= 드래프트 ================= */
   function openDraftModal() {
     const st = C.st;
@@ -812,6 +860,7 @@
       A.sfx('season');
     }
     if (st.phase === 'draft') openDraftModal();
+    else if (st.phase === 'event') openEventModal();
     else if (st.phase === 'season') openSeasonModal(st.seasonResult);
     else if (st.phase === 'over') openResultModal();
   }
@@ -1037,9 +1086,9 @@
     const root = openModal();
     const sheet = $('.sheet', root);
     const paint = () => {
-      sheet.innerHTML = '<h2>왕국 도감</h2><p class="sub">건물과 유물, 지도자, 지형을 살펴봅니다.</p>';
+      sheet.innerHTML = '<h2>왕국 도감</h2><p class="sub">건물과 유물, 지도자, 지형, 돌발 사건을 살펴봅니다.</p>';
       const tabs = el('div', 'tabRow');
-      const defs = [['build', '건물'], ['relic', '유물'], ['leader', '지도자'], ['terrain', '지형']];
+      const defs = [['build', '건물'], ['relic', '유물'], ['leader', '지도자'], ['terrain', '지형'], ['event', '사건']];
       defs.forEach(d => {
         const b = el('button', 'tab' + (tab === d[0] ? ' on' : ''), d[1]);
         b.addEventListener('click', () => { tab = d[0]; paint(); A.sfx('click'); });
@@ -1079,6 +1128,19 @@
           const item = el('div', 'codexItem');
           item.appendChild(imgEl(L.portrait));
           item.appendChild(el('div', 'ci', '<div class="cn">' + esc(L.name) + '</div><div class="cd">' + esc(L.desc) + '</div>'));
+          list.appendChild(item);
+        });
+      } else if (tab === 'event') {
+        C.EVENT.forEach(ev => {
+          const seasonName = ev.season < 0 ? '어느 계절' : C.SEASON[ev.season].name;
+          const item = el('div', 'codexItem evCodex');
+          item.appendChild(imgEl(ev.art, 'evThumb'));
+          const ci = el('div', 'ci', '<div class="cn">' + esc(ev.name) + ' <span class="ctag">' + seasonName + '</span></div>' +
+            '<div class="cd">' + esc(ev.text) + '</div>');
+          const ch = el('div', 'evChoicesMini');
+          ev.choices.forEach(c => ch.appendChild(el('div', 'evMini', '<b>' + esc(c.label) + '</b> ' + esc(c.desc))));
+          ci.appendChild(ch);
+          item.appendChild(ci);
           list.appendChild(item);
         });
       } else {
