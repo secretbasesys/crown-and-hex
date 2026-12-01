@@ -455,7 +455,11 @@ html, body {
 .sheet .sub { font-size: 11.5px; color: #7a6440; margin: 0 0 12px; line-height: 1.45; }
 .sheet.dark .sub { color: #a8bba0; }
 .sheetBtns { display: flex; gap: 8px; margin-top: 12px; }
-.sheetBtns .btn { flex: 1; }
+.sheetBtns .btn { flex: 1; white-space: nowrap; }
+@media (max-width: 420px) {
+  .sheetBtns { gap: 6px; }
+  .sheetBtns .btn { font-size: 11.5px; padding-left: 5px; padding-right: 5px; }
+}
 .closeX {
   position: absolute; top: 8px; right: 10px; border: 0; background: none;
   font-size: 20px; color: #6b5638; cursor: pointer; font-weight: 800; line-height: 1;
@@ -545,6 +549,17 @@ html, body {
 .resultGrid .rg span { display: block; font-size: 9.5px; color: #7a6440; letter-spacing: .08em; }
 .resultGrid .rg b { font-size: 16px; font-variant-numeric: tabular-nums; }
 .victoryHead { text-align: center; padding: 4px 0 8px; }
+.gradeBadge { display: inline-flex; flex-direction: column; align-items: center; margin-bottom: 2px; }
+.gradeBadge b { font-size: 44px; line-height: 1; font-weight: 900; color: #b8892c; text-shadow: 0 2px 0 #3a2812, 0 0 16px rgba(217,184,101,.45); letter-spacing: -.04em; }
+.gradeBadge span { font-size: 9.5px; letter-spacing: .14em; color: #7a6440; margin-top: 1px; }
+.gradeBadge.gS b { color: #e8b93c; }
+.gradeBadge.gA b { color: #6f9448; }
+.gradeBadge.gB b { color: #557b9c; }
+.gradeBadge.gC b { color: #a35c4c; text-shadow: 0 2px 0 #2a1d10; }
+.seedRow { display: flex; align-items: center; gap: 8px; background: rgba(0,0,0,.05); border: 1px dashed #c3ab7c; padding: 6px 9px; margin-top: 8px; }
+.seedRow .seedLbl { font-size: 9px; letter-spacing: .12em; color: #7a6440; flex: 0 0 auto; }
+.seedRow b { font-size: 10.5px; word-break: break-all; line-height: 1.3; }
+.seedRow .seedCopy { margin-left: auto; flex: 0 0 auto; }
 .victoryHead .crown { font-size: 34px; color: #d9a63c; }
 .bigP { font-size: 34px; font-weight: 900; color: #2a1d10; font-variant-numeric: tabular-nums; line-height: 1; }
 .bigP small { font-size: 12px; color: #7a6440; font-weight: 700; }
@@ -756,7 +771,7 @@ window.CAH = window.CAH || {};
 (function (C) {
   'use strict';
 
-  C.VERSION = '1.8.0';
+  C.VERSION = '1.9.0';
   C.RADIUS = 3;
 
   C.TERRAIN = {
@@ -1216,8 +1231,11 @@ window.CAH = window.CAH || {};
     { no: 1, name: '흉년', desc: '시작 금화 -5, 목표 명성 +15.', goal: 15, crisis: 0, start: 5, junk: 0 },
     { no: 2, name: '마른 땅', desc: '목표 +30, 계절 위기 강도 +1.', goal: 30, crisis: 1, start: 5, junk: 0 },
     { no: 3, name: '가난한 왕국', desc: '시작 자원 -20%, 목표 +45, 위기 +1.', goal: 45, crisis: 1, start: 10, junk: 0 },
-    { no: 4, name: '부패한 장부', desc: '목표 +60, 위기 +2, 덱에 쓸모없는 장부 2장.', goal: 60, crisis: 2, start: 10, junk: 2 },
-    { no: 5, name: '몰락의 왕관', desc: '목표 +75, 위기 +2, 시작 자원 -30%.', goal: 75, crisis: 2, start: 14, junk: 2 }
+    { no: 4, name: '부패한 장부', desc: '목표 +60, 위기 +1, 덱에 쓸모없는 장부 1장, 시작 자원 -8%.', goal: 60, crisis: 1, start: 8, junk: 1 },
+    { no: 5, name: '몰락의 왕관', desc: '목표 +75, 위기 +2, 시작 자원 -14%, 장부 2장.', goal: 75, crisis: 2, start: 14, junk: 2 },
+    { no: 6, name: '가중 세금', desc: '목표 +85, 위기 +2, 장부 1장, 식량 유지비 +1.', goal: 85, crisis: 2, start: 14, junk: 1, upkeep: 1 },
+    { no: 7, name: '긴 겨울', desc: '목표 +100, 위기 +3, 장부 2장, 식량 유지비 +1.', goal: 100, crisis: 3, start: 16, junk: 2, upkeep: 1 },
+    { no: 8, name: '최후의 왕국', desc: '목표 +115, 위기 +3, 장부 3장, 식량 유지비 +2.', goal: 115, crisis: 3, start: 18, junk: 3, upkeep: 2 }
   ];
 
   /* 업적 */
@@ -1635,6 +1653,7 @@ window.CAH = window.CAH || {};
 
     let upkeep = Math.max(0, Math.ceil(buildings / 2) - granaries) + (hasR('r_lantern') ? 0 : 0);
     if (crisis && crisis.id === 'frost') upkeep += Math.max(0, 2 + cs - granaries - relief);
+    upkeep += ((C.ASC[st.asc] || C.ASC[0]).upkeep || 0);
     if (hasR('r_well')) upkeep = Math.max(0, upkeep - 2);
     upkeep = Math.max(0, upkeep);
 
@@ -1706,7 +1725,7 @@ window.CAH = window.CAH || {};
     if (mode === 'daily') seedText = 'daily-' + C.todayKey();
     if (!seedText) seedText = 'crown-' + Date.now() + '-' + Math.floor(Math.random() * 1e6);
     const seed = C.hashSeed(seedText);
-    const asc = Math.max(0, Math.min(5, opts.asc || 0));
+    const asc = Math.max(0, Math.min(8, opts.asc || 0));
     const ascD = C.ASC[asc];
     const leaderId = opts.leader || (mode === 'daily' ? ['pioneer', 'merchant', 'smith', 'mage', 'river'][seed % 5] : 'pioneer');
     const L = C.LEADER[leaderId];
@@ -1730,7 +1749,7 @@ window.CAH = window.CAH || {};
       log: [], stats: {
         built: 1, cardsPlayed: 0, tier3Best: 0, tier2Best: 0, relics: 1,
         routes: 0, reclaimed: 0, peakPrestige: 0, famineCount: 0,
-        turnBuilds: 0, maxTurnBuilds: 0, seasons: 0, goalsMet: 0, events: 0
+        turnBuilds: 0, maxTurnBuilds: 0, seasons: 0, goalsMet: 0, events: 0, maxLinks: 0
       },
       phase: 'play', sel: null, target: null, preview: null,
       draft: null, pending: null, seasonResult: null, result: null,
@@ -1750,6 +1769,14 @@ window.CAH = window.CAH || {};
     C.evaluate(st);
     C.save();
     return st;
+  };
+
+  C.trackEco = function (st, eco) {
+    eco = eco || C.evaluate(st);
+    st.stats.tier3Best = Math.max(st.stats.tier3Best, eco.consumers.filter(c => c.tier >= 3).length);
+    st.stats.tier2Best = Math.max(st.stats.tier2Best, eco.consumers.filter(c => c.tier >= 2).length);
+    const ml = eco.consumers.reduce((m, c) => Math.max(m, c.links || 0), 0);
+    st.stats.maxLinks = Math.max(st.stats.maxLinks || 0, ml);
   };
 
   C.rollGoal = function (st, season) {
@@ -2111,8 +2138,7 @@ window.CAH = window.CAH || {};
     st.stats.maxTurnBuilds = Math.max(st.stats.maxTurnBuilds, st.stats.turnBuilds);
     st.sel = null; st.preview = null;
     const eco = C.evaluate(st);
-    st.stats.tier3Best = Math.max(st.stats.tier3Best, eco.consumers.filter(c => c.tier >= 3).length);
-    st.stats.tier2Best = Math.max(st.stats.tier2Best, eco.consumers.filter(c => c.tier >= 2).length);
+    C.trackEco(st, eco);
     C.log(C.josa(C.BUILD[card.build].name, '을', '를') + ' 세웠습니다.', 'build');
     C.save(); C.checkAch();
     return { ok: true, key: key, type: card.build, eco: eco };
@@ -2245,7 +2271,7 @@ window.CAH = window.CAH || {};
     if (card.cost && card.cost.gold) msg += ' (금화 -' + card.cost.gold + ')';
     C.log(msg, 'decree');
     const eco = C.evaluate(st);
-    st.stats.tier3Best = Math.max(st.stats.tier3Best, eco.consumers.filter(c => c.tier >= 3).length);
+    C.trackEco(st, eco);
     C.save(); C.checkAch();
     return { ok: true, msg: msg };
   };
@@ -2503,20 +2529,34 @@ window.CAH = window.CAH || {};
   };
 
   /* ---------- 완주 ---------- */
+  C.gradeOf = function (r) {
+    if (!r.victory) return { g: 'C', name: '미완의 왕국' };
+    const ratio = r.prestige / r.target;
+    if (ratio >= 1.5) return { g: 'S', name: '전설의 왕국' };
+    if (ratio >= 1.2) return { g: 'A', name: '번영한 왕국' };
+    return { g: 'B', name: '왕관의 왕국' };
+  };
+
   C.finishRun = function () {
     const st = C.st;
     if (st.finished) return st.result;
     st.finished = true;
+    const eco = st.eco || C.evaluate(st);
+    C.trackEco(st, eco);
     const target = C.prestigeTarget(st);
     const victory = st.prestige >= target;
     st.victory = victory;
     st.phase = 'over';
+    let rankIdx = 0;
+    C.RANK.forEach((r, i) => { if (st.prestige >= r.at) rankIdx = i; });
     st.result = {
       victory: victory, prestige: st.prestige, target: target,
       turn: st.turn, leader: st.leader, asc: st.asc, mode: st.mode,
-      stats: st.stats, endless: st.endless,
-      relics: st.relics.length, buildings: (st.eco || C.evaluate(st)).buildings
+      stats: st.stats, endless: st.endless, seedText: st.seedText,
+      relics: st.relics.length, buildings: eco.buildings,
+      rank: C.RANK[rankIdx].name, golden: st.stats.tier3Best, maxLinks: st.stats.maxLinks || 0
     };
+    st.result.grade = C.gradeOf(st.result);
     const m = C.meta;
     m.games++;
     if (victory) {
@@ -3216,7 +3256,7 @@ window.CAH = window.CAH || {};
     const todaySeed = C.hashSeed('daily-' + C.todayKey());
     const dailyLeader = ['pioneer', 'merchant', 'smith', 'mage', 'river'][todaySeed % 5];
     let sel = daily ? dailyLeader : (C.meta.lastLeader || 'pioneer');
-    let asc = Math.max(0, Math.min(5, C.meta.lastAsc || 0));
+    let asc = Math.max(0, Math.min(8, C.meta.lastAsc || 0));
 
     const root = openModal('<div class="sheetHead"></div>');
     const sheet = $('.sheet', root);
@@ -3270,7 +3310,7 @@ window.CAH = window.CAH || {};
         $('#ascDesc').textContent = a.desc;
       };
       ascRow.querySelectorAll('.ascBtn').forEach(b => b.addEventListener('click', () => {
-        asc = Math.max(0, Math.min(5, asc + (+b.dataset.a)));
+        asc = Math.max(0, Math.min(8, asc + (+b.dataset.a)));
         A.sfx('click'); paint();
       }));
       paint();
@@ -3964,27 +4004,37 @@ window.CAH = window.CAH || {};
   function openResultModal() {
     const st = C.st;
     const r = st.result || C.finishRun();
+    const grade = r.grade || C.gradeOf(r);
     const root = openModal();
     root.classList.add('ended');
     const sheet = $('.sheet', root);
     sheet.innerHTML = '';
     const v = r.victory;
+
     const head = el('div', 'victoryHead');
-    head.appendChild(imgEl('i_prestige'));
-    $('img', head).style.width = $('img', head).style.height = '54px';
+    const crest = el('div', 'gradeBadge g' + grade.g);
+    crest.innerHTML = '<b>' + grade.g + '</b><span>' + esc(grade.name) + '</span>';
+    head.appendChild(crest);
     head.appendChild(el('div', 'bigP', fmt(r.prestige) + '<small> / ' + r.target + ' 명성</small>'));
-    head.appendChild(el('div', null, '<div style="font-size:16px;font-weight:900;margin-top:4px;color:' + (v ? '#3f6b2f' : '#8c3a2c') + '">' +
+    head.appendChild(el('div', null, '<div style="font-size:15px;font-weight:900;margin-top:4px;color:' + (v ? '#3f6b2f' : '#8c3a2c') + '">' +
       (v ? '왕관을 얻었습니다' : '왕관에 닿지 못했습니다') + '</div>' +
-      '<div style="font-size:11px;color:#5d4a2c;margin-top:3px">' + esc(C.LEADER[r.leader].name) + ' · 승천 ' + r.asc + ' · ' + r.turn + '턴</div>'));
+      '<div style="font-size:10.5px;color:#5d4a2c;margin-top:3px">' + esc(C.LEADER[r.leader].name) + ' · 승천 ' + r.asc + ' · ' + r.turn + '턴 · ' + esc(r.rank || '') + '</div>'));
     sheet.appendChild(head);
+
+    const seedRow = el('div', 'seedRow');
+    seedRow.innerHTML = '<span class="seedLbl">시드</span><b>' + esc(r.seedText || '-') + '</b>';
+    const cp = el('button', 'btn small ghost seedCopy', '복사');
+    cp.addEventListener('click', () => copyText(summaryText(r)));
+    seedRow.appendChild(cp);
+    sheet.appendChild(seedRow);
 
     const grid = el('div', 'resultGrid');
     const items = [
       ['세운 건물', r.buildings],
+      ['황금기', r.golden != null ? r.golden : st.stats.tier3Best],
+      ['최대 연결', r.maxLinks != null ? r.maxLinks : (st.stats.maxLinks || 0)],
       ['모은 유물', r.relics],
-      ['황금기 최다', st.stats.tier3Best],
-      ['달성한 목표', st.stats.goalsMet + ' / 4'],
-      ['쓴 카드', st.stats.cardsPlayed],
+      ['달성 목표', st.stats.goalsMet + ' / 4'],
       ['궁핍', st.stats.famineCount + '회']
     ];
     items.forEach(it => {
@@ -4001,27 +4051,69 @@ window.CAH = window.CAH || {};
     }
     if (!v) {
       const tip = el('div', 'dailyNote');
-      tip.innerHTML = '다음 판을 위한 조언: 소비 건물을 지을 때 생산 건물과 붙여 <b>번영</b> 이상을 노리고, 겨울 전에 <b>곳간</b>과 식량을 확보하세요.';
+      tip.innerHTML = '다음 판을 위한 조언: 소비 건물을 생산 건물과 붙여 <b>번영</b> 이상을 노리고, 겨울 전에 <b>곳간</b>과 식량을 확보하세요. 같은 계열 건물 3채로 <b>시너지</b>를 켜면 쉽습니다.';
       sheet.appendChild(tip);
     }
 
-    const btns = el('div', 'sheetBtns');
-    const endless = el('button', 'btn', '끝없는 개척');
+    const row1 = el('div', 'sheetBtns');
+    const retry = el('button', 'btn primary', '같은 시드 다시');
+    retry.addEventListener('click', () => {
+      const seedText = r.seedText, leader = r.leader, asc = r.asc, mode = r.mode;
+      closeModal();
+      C.clearSave();
+      C.newRun({ seedText: seedText, leader: leader, asc: asc, mode: mode === 'daily' ? 'daily' : 'campaign' });
+      enterGame();
+      A.sfx('season');
+    });
+    const again = el('button', 'btn', '새 왕국');
+    again.addEventListener('click', () => { closeModal(); openLeaderModal({ mode: 'campaign' }); });
+    row1.appendChild(retry); row1.appendChild(again);
+    sheet.appendChild(row1);
+
+    const row2 = el('div', 'sheetBtns');
+    row2.style.marginTop = '7px';
+    const endless = el('button', 'btn ghost', '끝없는 개척');
     endless.addEventListener('click', () => {
       closeModal();
       C.continueEndless();
       renderAll();
       toast('끝없는 개척이 시작됩니다', 'good');
     });
-    const again = el('button', 'btn primary', '새 왕국');
-    again.addEventListener('click', () => { closeModal(); openLeaderModal({ mode: 'campaign' }); });
+    const copyBtn = el('button', 'btn ghost', '요약 복사');
+    copyBtn.addEventListener('click', () => copyText(summaryText(r)));
     const home = el('button', 'btn ghost', '타이틀');
     home.addEventListener('click', () => { closeModal(); C.clearSave(); showScreen('title'); refreshTitle(); });
-    btns.appendChild(endless);
-    btns.appendChild(again);
-    btns.appendChild(home);
-    sheet.appendChild(btns);
+    row2.appendChild(endless); row2.appendChild(copyBtn); row2.appendChild(home);
+    sheet.appendChild(row2);
     A.sfx(v ? 'win' : 'lose');
+  }
+
+  function summaryText(r) {
+    const grade = r.grade || C.gradeOf(r);
+    return '[크라운 앤 헥스] v' + C.VERSION + '\n' +
+      '시드 ' + (r.seedText || '-') + ' · ' + C.LEADER[r.leader].name + ' · 승천 ' + r.asc + '\n' +
+      '명성 ' + r.prestige + '/' + r.target + ' (' + grade.g + ' ' + grade.name + ') · ' + (r.rank || '') + '\n' +
+      '건물 ' + r.buildings + ' · 황금기 ' + (r.golden != null ? r.golden : 0) + ' · 최대 연결 ' + (r.maxLinks || 0) + ' · 유물 ' + r.relics + '\n' +
+      '계절 목표 ' + (r.stats ? r.stats.goalsMet : 0) + '/4 · ' + r.turn + '턴' + (r.victory ? ' · 왕관' : '') + '\n' +
+      'https://secretbasesys.github.io/crown-and-hex/';
+  }
+
+  function copyText(text) {
+    const done = () => toast('왕국 요약을 복사했습니다', 'good');
+    const fail = () => {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      let ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      ta.remove();
+      if (ok) done(); else toast('복사에 실패했습니다', 'bad');
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, fail);
+    } else fail();
   }
 
   /* ================= 시트들 ================= */
@@ -4387,6 +4479,7 @@ window.CAH = window.CAH || {};
   UI.testStart = function (opts) { closeModal(); C.newRun(opts || {}); enterGame(); };
   UI.refresh = function () { renderAll(); };
   UI.openSeasonNow = function () { if (C.st && C.st.phase === 'season') openSeasonModal(C.st.seasonResult); };
+  UI.openResultNow = function () { openResultModal(); };
   UI.screen = function () { return document.body.dataset.screen; };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

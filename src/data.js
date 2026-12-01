@@ -6,7 +6,7 @@ window.CAH = window.CAH || {};
 (function (C) {
   'use strict';
 
-  C.VERSION = '1.8.0';
+  C.VERSION = '1.9.0';
   C.RADIUS = 3;
 
   C.TERRAIN = {
@@ -466,8 +466,11 @@ window.CAH = window.CAH || {};
     { no: 1, name: '흉년', desc: '시작 금화 -5, 목표 명성 +15.', goal: 15, crisis: 0, start: 5, junk: 0 },
     { no: 2, name: '마른 땅', desc: '목표 +30, 계절 위기 강도 +1.', goal: 30, crisis: 1, start: 5, junk: 0 },
     { no: 3, name: '가난한 왕국', desc: '시작 자원 -20%, 목표 +45, 위기 +1.', goal: 45, crisis: 1, start: 10, junk: 0 },
-    { no: 4, name: '부패한 장부', desc: '목표 +60, 위기 +2, 덱에 쓸모없는 장부 2장.', goal: 60, crisis: 2, start: 10, junk: 2 },
-    { no: 5, name: '몰락의 왕관', desc: '목표 +75, 위기 +2, 시작 자원 -30%.', goal: 75, crisis: 2, start: 14, junk: 2 }
+    { no: 4, name: '부패한 장부', desc: '목표 +60, 위기 +1, 덱에 쓸모없는 장부 1장, 시작 자원 -8%.', goal: 60, crisis: 1, start: 8, junk: 1 },
+    { no: 5, name: '몰락의 왕관', desc: '목표 +75, 위기 +2, 시작 자원 -14%, 장부 2장.', goal: 75, crisis: 2, start: 14, junk: 2 },
+    { no: 6, name: '가중 세금', desc: '목표 +85, 위기 +2, 장부 1장, 식량 유지비 +1.', goal: 85, crisis: 2, start: 14, junk: 1, upkeep: 1 },
+    { no: 7, name: '긴 겨울', desc: '목표 +100, 위기 +3, 장부 2장, 식량 유지비 +1.', goal: 100, crisis: 3, start: 16, junk: 2, upkeep: 1 },
+    { no: 8, name: '최후의 왕국', desc: '목표 +115, 위기 +3, 장부 3장, 식량 유지비 +2.', goal: 115, crisis: 3, start: 18, junk: 3, upkeep: 2 }
   ];
 
   /* 업적 */

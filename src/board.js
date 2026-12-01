@@ -363,6 +363,7 @@
 
     let upkeep = Math.max(0, Math.ceil(buildings / 2) - granaries) + (hasR('r_lantern') ? 0 : 0);
     if (crisis && crisis.id === 'frost') upkeep += Math.max(0, 2 + cs - granaries - relief);
+    upkeep += ((C.ASC[st.asc] || C.ASC[0]).upkeep || 0);
     if (hasR('r_well')) upkeep = Math.max(0, upkeep - 2);
     upkeep = Math.max(0, upkeep);
 

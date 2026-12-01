@@ -40,7 +40,7 @@
     if (mode === 'daily') seedText = 'daily-' + C.todayKey();
     if (!seedText) seedText = 'crown-' + Date.now() + '-' + Math.floor(Math.random() * 1e6);
     const seed = C.hashSeed(seedText);
-    const asc = Math.max(0, Math.min(5, opts.asc || 0));
+    const asc = Math.max(0, Math.min(8, opts.asc || 0));
     const ascD = C.ASC[asc];
     const leaderId = opts.leader || (mode === 'daily' ? ['pioneer', 'merchant', 'smith', 'mage', 'river'][seed % 5] : 'pioneer');
     const L = C.LEADER[leaderId];
@@ -64,7 +64,7 @@
       log: [], stats: {
         built: 1, cardsPlayed: 0, tier3Best: 0, tier2Best: 0, relics: 1,
         routes: 0, reclaimed: 0, peakPrestige: 0, famineCount: 0,
-        turnBuilds: 0, maxTurnBuilds: 0, seasons: 0, goalsMet: 0, events: 0
+        turnBuilds: 0, maxTurnBuilds: 0, seasons: 0, goalsMet: 0, events: 0, maxLinks: 0
       },
       phase: 'play', sel: null, target: null, preview: null,
       draft: null, pending: null, seasonResult: null, result: null,
@@ -84,6 +84,14 @@
     C.evaluate(st);
     C.save();
     return st;
+  };
+
+  C.trackEco = function (st, eco) {
+    eco = eco || C.evaluate(st);
+    st.stats.tier3Best = Math.max(st.stats.tier3Best, eco.consumers.filter(c => c.tier >= 3).length);
+    st.stats.tier2Best = Math.max(st.stats.tier2Best, eco.consumers.filter(c => c.tier >= 2).length);
+    const ml = eco.consumers.reduce((m, c) => Math.max(m, c.links || 0), 0);
+    st.stats.maxLinks = Math.max(st.stats.maxLinks || 0, ml);
   };
 
   C.rollGoal = function (st, season) {
@@ -445,8 +453,7 @@
     st.stats.maxTurnBuilds = Math.max(st.stats.maxTurnBuilds, st.stats.turnBuilds);
     st.sel = null; st.preview = null;
     const eco = C.evaluate(st);
-    st.stats.tier3Best = Math.max(st.stats.tier3Best, eco.consumers.filter(c => c.tier >= 3).length);
-    st.stats.tier2Best = Math.max(st.stats.tier2Best, eco.consumers.filter(c => c.tier >= 2).length);
+    C.trackEco(st, eco);
     C.log(C.josa(C.BUILD[card.build].name, '을', '를') + ' 세웠습니다.', 'build');
     C.save(); C.checkAch();
     return { ok: true, key: key, type: card.build, eco: eco };
@@ -579,7 +586,7 @@
     if (card.cost && card.cost.gold) msg += ' (금화 -' + card.cost.gold + ')';
     C.log(msg, 'decree');
     const eco = C.evaluate(st);
-    st.stats.tier3Best = Math.max(st.stats.tier3Best, eco.consumers.filter(c => c.tier >= 3).length);
+    C.trackEco(st, eco);
     C.save(); C.checkAch();
     return { ok: true, msg: msg };
   };
@@ -837,20 +844,34 @@
   };
 
   /* ---------- 완주 ---------- */
+  C.gradeOf = function (r) {
+    if (!r.victory) return { g: 'C', name: '미완의 왕국' };
+    const ratio = r.prestige / r.target;
+    if (ratio >= 1.5) return { g: 'S', name: '전설의 왕국' };
+    if (ratio >= 1.2) return { g: 'A', name: '번영한 왕국' };
+    return { g: 'B', name: '왕관의 왕국' };
+  };
+
   C.finishRun = function () {
     const st = C.st;
     if (st.finished) return st.result;
     st.finished = true;
+    const eco = st.eco || C.evaluate(st);
+    C.trackEco(st, eco);
     const target = C.prestigeTarget(st);
     const victory = st.prestige >= target;
     st.victory = victory;
     st.phase = 'over';
+    let rankIdx = 0;
+    C.RANK.forEach((r, i) => { if (st.prestige >= r.at) rankIdx = i; });
     st.result = {
       victory: victory, prestige: st.prestige, target: target,
       turn: st.turn, leader: st.leader, asc: st.asc, mode: st.mode,
-      stats: st.stats, endless: st.endless,
-      relics: st.relics.length, buildings: (st.eco || C.evaluate(st)).buildings
+      stats: st.stats, endless: st.endless, seedText: st.seedText,
+      relics: st.relics.length, buildings: eco.buildings,
+      rank: C.RANK[rankIdx].name, golden: st.stats.tier3Best, maxLinks: st.stats.maxLinks || 0
     };
+    st.result.grade = C.gradeOf(st.result);
     const m = C.meta;
     m.games++;
     if (victory) {
