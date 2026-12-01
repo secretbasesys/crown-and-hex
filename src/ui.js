@@ -548,20 +548,24 @@
     C.Render.burst(key, '#ffe08a');
     const name = C.BUILD[r.type].name;
     toast(C.josa(name, '을', '를') + ' 세웠습니다', 'good');
-    const eco = r.eco;
-    if (eco) {
-      eco.consumers.forEach(c => {
-        if (c.tier >= 2) {
-          const p = C.Render.center(c.key);
-          setTimeout(() => C.Render.float(c.key, C.TIER_NAME[c.tier], C.TIER_COLOR[c.tier]), 120);
-        }
-      });
-    }
     pendingHint = '';
-    if (r.eco) {
+    if (r.promoted && r.promoted.length) {
+      r.promoted.forEach((p, idx) => {
+        setTimeout(() => {
+          C.Render.tierPulse(p.key, p.to);
+          C.Render.burst(p.key, C.TIER_COLOR[p.to]);
+          C.Render.float(p.key, C.TIER_NAME[p.to] + '!', C.TIER_COLOR[p.to]);
+          A.sfx(p.to >= 3 ? 'tier3' : 'tier');
+        }, 140 + idx * 180);
+      });
+    } else if (r.eco) {
       const c = r.eco.consumers.filter(x => x.key === key)[0];
       if (c && c.tier >= 1) {
-        setTimeout(() => C.Render.float(key, C.TIER_NAME[c.tier] + '!', C.TIER_COLOR[c.tier]), 220);
+        setTimeout(() => {
+          C.Render.tierPulse(key, c.tier);
+          C.Render.float(key, C.TIER_NAME[c.tier] + '!', C.TIER_COLOR[c.tier]);
+          A.sfx('tier');
+        }, 160);
       }
     }
     renderAll();
@@ -623,25 +627,48 @@
     const season = C.SEASON[Math.floor((st.turn - 1) / 5) % 4];
     const box = el('div', 'turnSum');
     box.appendChild(el('div', 'tsHead', esc(season.name) + ' · ' + st.turn + '턴 정산'));
-    const rows = [
-      ['i_gold', p.gain.gold, '금화'],
-      ['i_wood', p.gain.wood, '목재'],
-      ['i_iron', p.gain.iron, '철재'],
-      ['i_grain', p.gain.grain - p.upkeep, '식량'],
-      ['i_prestige', p.gain.prestige, '명성']
-    ];
-    rows.forEach(r => {
-      if (!r[1]) return;
-      const row = el('div', 'tsRow' + (r[1] < 0 ? ' minus' : ''));
-      row.appendChild(imgEl(r[0]));
-      row.appendChild(el('span', null, r[2]));
-      row.appendChild(el('b', null, signed(r[1])));
+
+    const line = (label, items) => {
+      const row = el('div', 'tsLine');
+      row.appendChild(el('span', 'tsLabel', label));
+      const wrap = el('div', 'tsVals');
+      items.forEach(it => {
+        const chip = el('span', 'tsVal' + (it[1] < 0 ? ' minus' : ''));
+        chip.appendChild(imgEl(it[0]));
+        chip.appendChild(el('b', null, signed(it[1])));
+        if (it[2]) chip.title = it[2];
+        wrap.appendChild(chip);
+      });
+      row.appendChild(wrap);
       box.appendChild(row);
-    });
-    if (p.bandit) box.appendChild(el('div', 'tsNote', '산적 -' + p.bandit + ' 금화'));
-    if (p.famine) box.appendChild(el('div', 'tsNote', '식량 부족 · 명성 -4'));
+    };
+
+    const incItems = [];
+    if (p.gain.gold) incItems.push(['i_gold', p.gain.gold, '금화']);
+    if (p.gain.wood) incItems.push(['i_wood', p.gain.wood, '목재']);
+    if (p.gain.iron) incItems.push(['i_iron', p.gain.iron, '철재']);
+    const grainNet = p.gain.grain - p.upkeep;
+    if (p.gain.grain) incItems.push(['i_grain', p.gain.grain, '식량 생산']);
+    if (p.gain.prestige) incItems.push(['i_prestige', p.gain.prestige, '명성']);
+    if (incItems.length) line('수입', incItems);
+
+    const outItems = [];
+    if (p.upkeep) outItems.push(['i_grain', -p.upkeep, '식량 유지비']);
+    if (p.bandit) outItems.push(['i_gold', -p.bandit, '산적']);
+    if (p.junk) outItems.push(['i_gold', -p.junk, '부패한 장부']);
+    if (p.famine) outItems.push(['i_prestige', -4, '궁핍']);
+    if (outItems.length) line('지출', outItems);
+
+    const sum = el('div', 'tsSum');
+    sum.innerHTML = '<span>금화 <b class="' + (p.gain.gold - (p.bandit || 0) - (p.junk || 0) < 0 ? 'minus' : '') + '">' +
+      signed(p.gain.gold - (p.bandit || 0) - (p.junk || 0)) + '</b></span>' +
+      ' · <span>명성 <b class="' + (p.gain.prestige - (p.famine ? 4 : 0) < 0 ? 'minus' : '') + '">' +
+      signed(p.gain.prestige - (p.famine ? 4 : 0)) + '</b></span>' +
+      ' · <span>식량 <b class="' + (grainNet < 0 ? 'minus' : '') + '">' + signed(grainNet) + '</b></span>';
+    box.appendChild(sum);
+
     $('#boardWrap').appendChild(box);
-    setTimeout(() => { box.classList.add('out'); setTimeout(() => box.remove(), 420); }, 950);
+    setTimeout(() => { box.classList.add('out'); setTimeout(() => box.remove(), 420); }, 1150);
   }
 
   function showSeasonBanner(season, crisis) {
@@ -659,14 +686,15 @@
       { art: ['b_farm', 'b_village'], title: '1. 카드를 고르세요', text: '아래 손패의 <b>건물 카드</b>를 탭하면 지을 수 있는 땅이 빛납니다.' },
       { art: ['b_farm', 'c_farm'], title: '2. 땅을 탭하세요', text: '땅을 한 번 탭하면 <b>예상 산출</b>이 보이고, 한 번 더 탭하면 건설됩니다.' },
       { art: ['c_farm', 'c_village'], title: '3. 공급망을 이으세요', text: '<b>생산 건물</b> 옆에 <b>소비 건물</b>을 붙이면 자립 → 번영 → 황금기로 커집니다.' },
-      { art: ['i_prestige', 's_summer'], title: '4. 20턴의 왕국', text: '턴을 마치면 보상을 고르고, 5턴마다 계절 목표와 위기가 찾아옵니다. <b>명성 ' + C.prestigeTarget({asc:0}) + '</b>를 넘기면 왕관을 얻습니다.' }
+      { art: ['i_prestige', 's_summer'], title: '4. 20턴의 왕국', text: '턴을 마치면 보상을 고르고, 5턴마다 계절 목표와 위기가 찾아옵니다. <b>명성 ' + C.prestigeTarget({asc:0}) + '</b>를 넘기면 왕관을 얻습니다.' },
+      { art: ['e_migrants', 'i_crest'], title: '5. 사건과 시너지', text: '계절 3턴째에는 <b>돌발 사건</b>이 열려 선택에 따라 자원·유물·위기 완화를 얻습니다. 같은 계열 건물 3채를 모으면 <b>시너지</b>가 켜집니다.' }
     ];
     let idx = 0;
     const root = openModal();
     const sheet = $('.sheet', root);
     const paint = () => {
       const s = steps[idx];
-      sheet.innerHTML = '<h2>왕국 세우기</h2><p class="sub">처음 오셨다면 이 네 가지만 기억하세요.</p>';
+      sheet.innerHTML = '<h2>왕국 세우기</h2><p class="sub">처음 오셨다면 이 다섯 가지만 기억하세요.</p>';
       const art = el('div', 'tutArt');
       s.art.forEach(a => art.appendChild(imgEl(a)));
       sheet.appendChild(art);
@@ -756,6 +784,7 @@
     const st = C.st;
     const ev = C.pendingEventDef(st);
     if (!ev) { C.openDraft('turn'); openDraftModal(); return; }
+    A.sfx('event');
     const season = C.SEASON[Math.floor((st.turn - 1) / 5) % 4];
     const root = openModal();
     root.classList.add('evModal');
@@ -951,7 +980,7 @@
       const seedText = r.seedText, leader = r.leader, asc = r.asc, mode = r.mode;
       closeModal();
       C.clearSave();
-      C.newRun({ seedText: seedText, leader: leader, asc: asc, mode: mode === 'daily' ? 'daily' : 'campaign' });
+      C.newRun({ seedText: seedText, leader: leader, asc: asc, mode: mode === 'daily' ? 'daily' : 'campaign', retry: true });
       enterGame();
       A.sfx('season');
     });
@@ -1307,7 +1336,9 @@
       '<p><b>2.</b> 생산 건물(농장·벌목장·광산)은 식량·목재·철재를 냅니다. 소비 건물(마을·시장·대장간…)은 <b>한 칸 안에</b> 필요한 생산 건물이 있어야 산출됩니다.</p>' +
       '<p><b>3.</b> 연결된 생산 건물이 1곳이면 <b>자립</b>, 2곳이면 <b>번영</b>, 3곳이면 <b>황금기</b>로 산출이 커집니다.</p>' +
       '<p><b>4.</b> 턴을 마치면 생산과 유지비(식량)를 정산하고 보상을 하나 고릅니다. 5턴마다 계절이 바뀌며 목표와 위기가 찾아옵니다.</p>' +
-      '<p><b>5.</b> 20턴 동안 명성 목표를 넘기면 왕관을 얻습니다.</p>' +
+      '<p><b>5.</b> 계절 3턴째에는 <b>돌발 사건</b>이 열립니다. 선택에 따라 자원·카드·유물을 얻거나 이번 계절 위기를 덜어냅니다.</p>' +
+      '<p><b>6.</b> 모든 건물에는 상업·농업·신앙·군사·마도 계열이 있습니다. 같은 계열 3채면 <b>시너지 1단계</b>, 6채면 2단계가 켜집니다.</p>' +
+      '<p><b>7.</b> 20턴 동안 명성 목표를 넘기면 왕관을 얻습니다.</p>' +
       '<p style="color:#8a6f42">왕성은 매 턴 금화 3과 명성 1을 냅니다. 식량이 모자라면 궁핍에 빠져 명성을 잃습니다.</p>' +
       '</div>';
     const btns = el('div', 'sheetBtns');

@@ -35,6 +35,7 @@
 
   C.newRun = function (opts) {
     opts = opts || {};
+    if (opts.retry) { C.meta.retries = (C.meta.retries || 0) + 1; C.saveMeta(); }
     const mode = opts.mode || 'campaign';
     let seedText = opts.seedText || '';
     if (mode === 'daily') seedText = 'daily-' + C.todayKey();
@@ -439,6 +440,7 @@
     const chk = C.canPlace(st, card.build, hex);
     if (!chk.ok) return { ok: false, reason: chk.reason };
     if (!C.canAfford(st, chk.cost)) return { ok: false, reason: C.poorText(st, chk.cost) };
+    const ecoBefore = C.evaluate(st);
     st.res.gold -= chk.cost.gold || 0;
     st.res.wood -= chk.cost.wood || 0;
     st.res.iron -= chk.cost.iron || 0;
@@ -454,9 +456,15 @@
     st.sel = null; st.preview = null;
     const eco = C.evaluate(st);
     C.trackEco(st, eco);
+    const promoted = [];
+    eco.consumers.forEach(c => {
+      const b = ecoBefore.consumers.filter(x => x.key === c.key)[0];
+      const from = b ? b.tier : 0;
+      if (c.tier > from) promoted.push({ key: c.key, from: from, to: c.tier, name: C.BUILD[c.t].name });
+    });
     C.log(C.josa(C.BUILD[card.build].name, '을', '를') + ' 세웠습니다.', 'build');
     C.save(); C.checkAch();
-    return { ok: true, key: key, type: card.build, eco: eco };
+    return { ok: true, key: key, type: card.build, eco: eco, promoted: promoted };
   };
 
   C.hexInfo = function (key) {
@@ -950,6 +958,22 @@
     if ((m.cardsPlayed || 0) + st.stats.cardsPlayed >= 100) unlock('a_cards100');
     if (st.stats.goalsMet >= 4) unlock('a_goal4');
     if (st.endless && st.turn > 30) unlock('a_endless');
+    if ((st.stats.events || 0) >= 1) unlock('a_ev1');
+    if ((st.stats.events || 0) >= 4) unlock('a_ev4');
+    const synOn = C.SYNERGY.filter(s => C.tagCount(st, s.id) >= s.at[0]).length;
+    if (synOn >= 1) unlock('a_syn1');
+    if (synOn >= 5) unlock('a_syn5');
+    if (st.stats.tier3Best >= 7) unlock('a_t3_7');
+    if (st.stats.peakPrestige >= 300 || st.prestige >= 300) unlock('a_p300');
+    if (st.victory && st.asc >= 8) unlock('a_asc8');
+    if (st.result && st.result.grade) {
+      if (st.result.grade.g === 'A' || st.result.grade.g === 'S') unlock('a_grade_a');
+      if (st.result.grade.g === 'S') unlock('a_grade_s');
+    }
+    const lwAll = Object.keys(m.leadersWon || {}).filter(k => k && m.leadersWon[k] > 0);
+    if (lwAll.length >= 5) unlock('a_leader5');
+    if ((m.retries || 0) >= 1) unlock('a_retry');
+    if (st.relics.length >= 28) unlock('a_r28');
     if (got.length) C.saveMeta();
     return got;
   };

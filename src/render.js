@@ -10,7 +10,7 @@
   let canvas = null, ctx = null, layer = null;
   let W = 0, H = 0, S = 30, OX = 0, OY = 0, DPR = 1;
   let imgs = {}, t0 = 0, raf = null;
-  let parts = [], floats = [];
+  let parts = [], floats = [], pulses = [];
   let lastKey = null;
 
   R.setup = function (cv, fxLayer) {
@@ -298,6 +298,29 @@
       }
     }
 
+    // 승급 펄스
+    pulses = pulses.filter(p => p.life > 0);
+    pulses.forEach(p => {
+      const k = 1 - p.life / p.max;
+      const col = C.TIER_COLOR[p.tier] || '#ffe08a';
+      ctx.save();
+      const glow = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, S * (1.2 + k * 1.4));
+      glow.addColorStop(0, 'rgba(255,240,190,' + Math.max(0, (1 - k) * 0.32) + ')');
+      glow.addColorStop(1, 'rgba(255,240,190,0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath(); ctx.arc(p.x, p.y, S * (1.2 + k * 1.4), 0, 7); ctx.fill();
+      ctx.strokeStyle = col;
+      ctx.globalAlpha = Math.max(0, (1 - k) * 0.95);
+      for (let r = 0; r < 2; r++) {
+        ctx.lineWidth = Math.max(1.5, S * 0.1 * (1 - k * 0.6));
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, S * (0.55 + k * 1.5 + r * 0.42), 0, 7);
+        ctx.stroke();
+      }
+      ctx.restore();
+      p.life -= 16;
+    });
+
     // 파티클
     const now = performance.now();
     parts = parts.filter(p => p.life > 0);
@@ -317,6 +340,11 @@
     ctx.strokeStyle = 'rgba(20,14,8,0.18)';
     ctx.lineWidth = 2;
     ctx.restore();
+  };
+
+  R.tierPulse = function (key, tier) {
+    const p = R.center(key);
+    pulses.push({ x: p.x, y: p.y, tier: tier || 2, life: 1100, max: 1100 });
   };
 
   R.burst = function (key, color) {

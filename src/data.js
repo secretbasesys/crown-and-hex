@@ -6,7 +6,7 @@ window.CAH = window.CAH || {};
 (function (C) {
   'use strict';
 
-  C.VERSION = '1.9.0';
+  C.VERSION = '2.0.0';
   C.RADIUS = 3;
 
   C.TERRAIN = {
@@ -487,7 +487,7 @@ window.CAH = window.CAH || {};
     { id: 'a_t3_5', name: '황금의 나라', text: '한 판에서 황금기 5곳을 만들었습니다.' },
     { id: 'a_r5', name: '수집가', text: '유물 5개를 모았습니다.' },
     { id: 'a_r10', name: '보물 사냥꾼', text: '유물 10개를 모았습니다.' },
-    { id: 'a_r20', name: '왕실 보관소', text: '유물 20개를 모두 모았습니다.' },
+    { id: 'a_r20', name: '왕실 보관소', text: '유물 20개를 모았습니다.' },
     { id: 'a_leaders', name: '네 명의 통치자', text: '지도자 네 명으로 각각 승리했습니다.' },
     { id: 'a_asc1', name: '흉년을 넘어', text: '승천 1에서 왕관을 얻었습니다.' },
     { id: 'a_asc3', name: '마른 땅의 왕', text: '승천 3에서 왕관을 얻었습니다.' },
@@ -498,7 +498,19 @@ window.CAH = window.CAH || {};
     { id: 'a_reclaim', name: '폐허를 밟고', text: '폐허 3곳을 개간했습니다.' },
     { id: 'a_cards100', name: '백 장의 칙령', text: '카드를 100장 사용했습니다.' },
     { id: 'a_goal4', name: '사계절 목표', text: '한 판에서 계절 목표를 모두 달성했습니다.' },
-    { id: 'a_endless', name: '끝없는 개척', text: '무한 개척에서 30턴을 넘겼습니다.' }
+    { id: 'a_endless', name: '끝없는 개척', text: '무한 개척에서 30턴을 넘겼습니다.' },
+    { id: 'a_ev1', name: '첫 사건', text: '돌발 사건을 처음으로 해결했습니다.' },
+    { id: 'a_ev4', name: '사건의 연대기', text: '한 판에서 돌발 사건을 네 번 해결했습니다.' },
+    { id: 'a_syn1', name: '깃발을 올리다', text: '계열 시너지를 처음으로 켰습니다.' },
+    { id: 'a_syn5', name: '다섯 깃발', text: '다섯 계열 시너지를 모두 1단계 이상 켰습니다.' },
+    { id: 'a_t3_7', name: '일곱 황금기', text: '한 판에서 황금기 7곳을 만들었습니다.' },
+    { id: 'a_p300', name: '찬란한 왕국', text: '한 판에서 명성 300을 넘겼습니다.' },
+    { id: 'a_asc8', name: '최후의 왕국', text: '승천 8에서 왕관을 얻었습니다.' },
+    { id: 'a_grade_a', name: '번영한 왕국', text: '결산 등급 A 이상을 받았습니다.' },
+    { id: 'a_grade_s', name: '전설의 왕국', text: '결산 등급 S를 받았습니다.' },
+    { id: 'a_leader5', name: '다섯 통치자', text: '지도자 다섯 명으로 각각 승리했습니다.' },
+    { id: 'a_retry', name: '같은 시드로', text: '같은 시드로 다시 도전했습니다.' },
+    { id: 'a_r28', name: '빈틈없는 보관소', text: '유물 28종을 모두 모았습니다.' }
   ];
 
   /* 왕국 등급 */
@@ -515,7 +527,7 @@ window.CAH = window.CAH || {};
   C.META_DEFAULT = {
     v: 1, games: 0, wins: 0, bestPrestige: 0, bestTurn: 0,
     leadersWon: {}, ascWon: {}, relicsSeen: [], ach: [],
-    dailyBest: {}, cardsPlayed: 0, buildingsBuilt: 0,
+    dailyBest: {}, cardsPlayed: 0, buildingsBuilt: 0, retries: 0,
     sound: true
   };
 })(window.CAH);

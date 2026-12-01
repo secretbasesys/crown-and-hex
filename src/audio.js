@@ -57,7 +57,21 @@
     season: () => { [392, 523, 659, 784, 1046].forEach((f, i) => tone(f, 0.22, 'triangle', 0.08, (A.ctx ? A.ctx.currentTime : 0) + i * 0.09)); },
     reward: () => { [784, 988, 1175, 1568].forEach((f, i) => tone(f, 0.14, 'square', 0.06, (A.ctx ? A.ctx.currentTime : 0) + i * 0.06)); },
     win: () => { [523, 659, 784, 1046, 1318, 1568].forEach((f, i) => tone(f, 0.3, 'triangle', 0.08, (A.ctx ? A.ctx.currentTime : 0) + i * 0.13)); },
-    lose: () => { [392, 349, 294, 233].forEach((f, i) => tone(f, 0.28, 'triangle', 0.08, (A.ctx ? A.ctx.currentTime : 0) + i * 0.16)); }
+    lose: () => { [392, 349, 294, 233].forEach((f, i) => tone(f, 0.28, 'triangle', 0.08, (A.ctx ? A.ctx.currentTime : 0) + i * 0.16)); },
+    tier: () => {
+      const t = A.ctx ? A.ctx.currentTime : 0;
+      [659, 880, 1175].forEach((f, i) => tone(f, 0.16, 'square', 0.075, t + i * 0.05));
+      tone(1760, 0.26, 'triangle', 0.05, t + 0.16);
+    },
+    tier3: () => {
+      const t = A.ctx ? A.ctx.currentTime : 0;
+      [784, 1046, 1318, 1568, 2093].forEach((f, i) => tone(f, 0.22, 'triangle', 0.08, t + i * 0.06));
+      noise(0.2, 0.035);
+    },
+    event: () => {
+      const t = A.ctx ? A.ctx.currentTime : 0;
+      [392, 494, 587, 784].forEach((f, i) => tone(f, 0.2, 'triangle', 0.07, t + i * 0.08));
+    }
   };
 
   A.sfx = function (name) {
